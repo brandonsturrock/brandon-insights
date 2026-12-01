@@ -21,6 +21,15 @@
         "path": "plugins/development"
       },
       "description": "Frontend development skills for Dynatrace AppEngine apps"
+    },
+    {
+      "name": "insights-toolkit",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/brandonsturrock/brandon-insights.git",
+        "path": "plugins/insights-toolkit"
+      },
+      "description": "Customer-facing RUM reviews as interactive Dynatrace Pages slide decks"
     }
   ]
 }

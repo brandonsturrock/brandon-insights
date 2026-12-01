@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>__TITLE__</title>
+    <style>
+      /* Theme and slide styles are appended at the end of this block by scripts/deck-kit.mjs. */
+
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+      body { background: var(--surface); color: var(--fg); font-family: system-ui, -apple-system, sans-serif; }
+
+      /* Deck and canvas */
+      .deck { position: fixed; inset: 0; display: flex; flex-direction: column; outline: none; }
+      .viewport { position: relative; flex: 1; overflow: hidden; touch-action: pan-y pinch-zoom; }
+      .stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+      .slide { position: absolute; inset: 0; box-sizing: border-box; padding: 96px 120px; overflow: hidden; background: var(--bg); font-size: 32px; line-height: 1.35; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0.2s; }
+      .slide.active { visibility: visible; opacity: 1; }
+
+      /* Progress and controls */
+      .progress { height: 3px; background: var(--border); }
+      .progress-bar { height: 100%; background: var(--accent); transform-origin: 0 0; transform: scaleX(0); transition: transform 0.2s; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); font-size: 14px; }
+      .controls button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 6px; min-width: 36px; height: 32px; padding: 0 10px; cursor: pointer; }
+      .controls button:disabled { opacity: 0.4; cursor: default; }
+      .controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+      .counter { min-width: 64px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .spacer { flex: 1; }
+      .overflow-warning { color: var(--warning); }
+
+      /* Overview */
+      .overview { position: absolute; inset: 0; z-index: 2; box-sizing: border-box; padding: 24px; overflow-y: auto; background: var(--surface); display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-content: start; }
+      .overview[hidden] { display: none; }
+      .thumb { position: relative; aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+      .thumb[aria-current="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .thumb-stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
+      .thumb .slide { transition: none; }
+      .thumb-number { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: 12px; background: var(--surface); color: var(--muted); }
+
+      /* Blank screen and shortcuts */
+      .blank { position: absolute; inset: 0; z-index: 3; background: var(--bg); }
+      .help { position: absolute; right: 16px; bottom: 16px; z-index: 4; padding: 16px 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 14px; }
+      .help h2 { margin: 0 0 8px; font-size: 14px; }
+      .help dl { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; }
+      .help dt { color: var(--muted); }
+      .help dd { margin: 0; }
+      .blank[hidden], .help[hidden] { display: none; }
+
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) { .slide, .progress-bar { transition: none; } }
+
+__STYLE__
+    </style>
+  </head>
+  <body>
+    <main class="deck" aria-label="__TITLE__" tabindex="-1">
+      <div class="viewport">
+        <div class="stage">
+__SLIDES__
+        </div>
+        <div class="overview" aria-label="All slides" hidden></div>
+        <div class="blank" hidden></div>
+        <div class="help" role="dialog" aria-label="Keyboard shortcuts" hidden>
+          <h2>Keyboard shortcuts</h2>
+          <dl>
+            <dt>→ or Space</dt><dd>Next slide</dd>
+            <dt>←</dt><dd>Previous slide</dd>
+            <dt>Home / End</dt><dd>First / last slide</dd>
+            <dt>O</dt><dd>Overview of all slides</dd>
+            <dt>3, Enter</dt><dd>Go to slide 3</dd>
+            <dt>B</dt><dd>Blank the screen</dd>
+            <dt>Esc</dt><dd>Close</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="progress"><div class="progress-bar"></div></div>
+      <nav class="controls" aria-label="Slide navigation">
+        <button class="prev" aria-label="Previous slide">←</button>
+        <span class="counter" aria-hidden="true"></span>
+        <button class="next" aria-label="Next slide">→</button>
+        <span class="overflow-warning" hidden>⚠ Content is cut off on this slide</span>
+        <span class="spacer"></span>
+        <button class="show-overview" aria-pressed="false">Overview</button>
+        <button class="show-help" aria-label="Keyboard shortcuts">?</button>
+      </nav>
+      <div class="sr-only" aria-live="polite"></div>
+    </main>
+    <script>
+      (() => {
+        const W = 1920, H = 1080;
+        const deck = document.querySelector('.deck');
+        const $ = (selector) => deck.querySelector(selector);
+        const viewport = $('.viewport'), stage = $('.stage'), overview = $('.overview');
+        const blank = $('.blank'), help = $('.help'), live = $('[aria-live]');
+        const prev = $('.prev'), next = $('.next'), counter = $('.counter'), bar = $('.progress-bar');
+        const overviewButton = $('.show-overview'), helpButton = $('.show-help'), warning = $('.overflow-warning');
+        const slides = [...stage.querySelectorAll(':scope > .slide')];
+        // Content that runs past a slide's padding is cut off. Measured at canvas size, so scaling doesn't matter.
+        const overflowing = slides.map((slide) => slide.scrollHeight > slide.clientHeight + 1 || slide.scrollWidth > slide.clientWidth + 1);
+        let current = 0;
+        let typed = '';
+
+        slides.forEach((slide) => {
+          slide.setAttribute('aria-roledescription', 'slide');
+          slide.inert = true;
+        });
+
+        const label = (i) => slides[i].getAttribute('aria-label') || '';
+
+        function fit() {
+          const w = viewport.clientWidth, h = viewport.clientHeight;
+          const s = Math.min(w / W, h / H);
+          stage.style.transform = `translate(${(w - W * s) / 2}px, ${(h - H * s) / 2}px) scale(${s})`;
+        }
+
+        function go(i, announce = true) {
+          i = Math.max(0, Math.min(slides.length - 1, i));
+          slides[current].classList.remove('active');
+          slides[current].inert = true;
+          current = i;
+          slides[i].classList.add('active');
+          slides[i].inert = false;
+          counter.textContent = `${i + 1} / ${slides.length}`;
+          bar.style.transform = `scaleX(${(i + 1) / slides.length})`;
+          prev.disabled = i === 0;
+          next.disabled = i === slides.length - 1;
+          warning.hidden = !overflowing[i];
+          if (announce) live.textContent = `Slide ${i + 1} of ${slides.length}: ${label(i)}`;
+        }
+
+        function buildThumbs() {
+          overview.replaceChildren(...slides.map((slide, i) => {
+            const thumb = document.createElement('button');
+            thumb.className = 'thumb';
+            thumb.setAttribute('aria-label', `Slide ${i + 1}: ${label(i)}`);
+            if (i === current) thumb.setAttribute('aria-current', 'true');
+            const inner = document.createElement('div');
+            inner.className = 'thumb-stage';
+            inner.setAttribute('aria-hidden', 'true');
+            const copy = slide.cloneNode(true);
+            copy.removeAttribute('id');
+            copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+            copy.classList.add('active');
+            copy.inert = true;
+            inner.append(copy);
+            const number = document.createElement('span');
+            number.className = 'thumb-number';
+            number.textContent = overflowing[i] ? `${i + 1} ⚠` : i + 1;
+            thumb.append(inner, number);
+            thumb.addEventListener('click', () => { toggleOverview(false); go(i); });
+            return thumb;
+          }));
+        }
+
+        function fitThumbs() {
+          overview.querySelectorAll('.thumb').forEach((thumb) => {
+            thumb.firstChild.style.transform = `scale(${thumb.clientWidth / W})`;
+          });
+        }
+
+        function showThumb(thumb) {
+          thumb.focus({ preventScroll: true });
+          const top = thumb.offsetTop, bottom = top + thumb.offsetHeight;
+          if (top < overview.scrollTop) overview.scrollTop = top - 24;
+          else if (bottom > overview.scrollTop + overview.clientHeight) overview.scrollTop = bottom - overview.clientHeight + 24;
+        }
+
+        function toggleOverview(open = overview.hidden) {
+          if (open) {
+            buildThumbs();
+            overview.hidden = false;
+            fitThumbs();
+            showThumb(overview.children[current]);
+          } else {
+            overview.hidden = true;
+            deck.focus({ preventScroll: true });
+          }
+          overviewButton.setAttribute('aria-pressed', String(open));
+        }
+
+        function moveThumb(step) {
+          const thumbs = [...overview.children];
+          const from = thumbs.indexOf(document.activeElement);
+          const to = Math.max(0, Math.min(thumbs.length - 1, (from < 0 ? current : from) + step));
+          showThumb(thumbs[to]);
+        }
+
+        const columns = () => getComputedStyle(overview).gridTemplateColumns.split(' ').length;
+
+        document.addEventListener('keydown', (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+          if (!blank.hidden || !help.hidden) {
+            blank.hidden = true;
+            help.hidden = true;
+            e.preventDefault();
+            return;
+          }
+
+          if (!overview.hidden) {
+            const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns(), ArrowDown: columns() }[key];
+            if (step) { moveThumb(step); e.preventDefault(); }
+            else if (key === 'Escape' || key === 'o' || key === 'g') { toggleOverview(false); e.preventDefault(); }
+            return; // Enter and Space open the focused slide (native button behavior).
+          }
+
+          if ((key === ' ' || key === 'Enter') && e.target.closest('button, a')) return;
+
+          if (/^[0-9]$/.test(key)) { typed += key; return; }
+          if (key === 'Enter' && typed) { go(Number(typed) - 1); typed = ''; e.preventDefault(); return; }
+          typed = '';
+
+          switch (key) {
+            case 'ArrowRight': case 'ArrowDown': case 'PageDown': case 'n': go(current + 1); break;
+            case ' ': go(current + (e.shiftKey ? -1 : 1)); break;
+            case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'p': go(current - 1); break;
+            case 'Home': go(0); break;
+            case 'End': go(slides.length - 1); break;
+            case 'o': case 'g': toggleOverview(true); break;
+            case 'b': case '.': blank.hidden = false; break;
+            case '?': help.hidden = false; break;
+            default: return;
+          }
+          e.preventDefault();
+        });
+
+        prev.addEventListener('click', () => go(current - 1));
+        next.addEventListener('click', () => go(current + 1));
+        overviewButton.addEventListener('click', () => toggleOverview());
+        helpButton.addEventListener('click', () => { help.hidden = !help.hidden; });
+        blank.addEventListener('click', () => { blank.hidden = true; });
+
+        let startX = null, startY = 0;
+        viewport.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch' && overview.hidden) { startX = e.clientX; startY = e.clientY; }
+        });
+        viewport.addEventListener('pointerup', (e) => {
+          if (startX === null) return;
+          const dx = e.clientX - startX, dy = e.clientY - startY;
+          startX = null;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(current + (dx < 0 ? 1 : -1));
+        });
+
+        // insights-toolkit addition: any [data-go="N"] control on a slide jumps to slide N.
+        stage.addEventListener('click', (e) => { const t = e.target.closest('[data-go]'); if (t) go(Number(t.dataset.go) - 1); });
+
+        new ResizeObserver(() => { fit(); if (!overview.hidden) fitThumbs(); }).observe(viewport);
+        fit();
+        go(0, false);
+        deck.focus({ preventScroll: true });
+      })();
+    </script>
+    <script>
+      // insights-toolkit addition: chart tooltips and in-slide toggles. Charts carry their own
+      // readouts (data-tips) and geometry (data-x0, data-dx), written by scripts/deck-kit.mjs.
+      (() => {
+        const W = 1920, H = 1080;
+        const tip = document.createElement('div');
+        tip.className = 'tip';
+        tip.hidden = true;
+        const hide = () => { tip.hidden = true; document.querySelectorAll('.stage .xhair').forEach((h) => h.style.visibility = 'hidden'); };
+        document.querySelectorAll('.stage svg.chart[data-tips]').forEach((svg) => {
+          const tips = JSON.parse(svg.dataset.tips);
+          const x0 = Number(svg.dataset.x0), dx = Number(svg.dataset.dx);
+          const hair = svg.querySelector('.xhair');
+          const slide = svg.closest('.slide');
+          svg.addEventListener('pointermove', (e) => {
+            const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+            const i = Math.max(0, Math.min(tips.length - 1, Math.round(dx ? (p.x - x0) / dx : 0)));
+            if (hair) { hair.setAttribute('x1', x0 + i * dx); hair.setAttribute('x2', x0 + i * dx); hair.style.visibility = 'visible'; }
+            const head = document.createElement('div');
+            head.className = 'tip-h';
+            head.textContent = tips[i].t;
+            tip.replaceChildren(head, ...tips[i].r.map(([name, value, cls]) => {
+              const row = document.createElement('div');
+              row.className = 'tip-r';
+              const sw = document.createElement('span');
+              sw.className = 'sw ' + cls;
+              const n = document.createElement('span');
+              n.textContent = name;
+              const v = document.createElement('b');
+              v.textContent = value;
+              row.append(sw, n, v);
+              return row;
+            }));
+            if (tip.parentNode !== slide) slide.append(tip);
+            tip.hidden = false;
+            const r = slide.getBoundingClientRect(), s = r.width / W;
+            let left = (e.clientX - r.left) / s + 28;
+            if (left + tip.offsetWidth > W - 24) left -= tip.offsetWidth + 56;
+            const top = Math.max(24, Math.min(H - tip.offsetHeight - 24, (e.clientY - r.top) / s - 24));
+            tip.style.left = left + 'px';
+            tip.style.top = top + 'px';
+          });
+          svg.addEventListener('pointerleave', hide);
+        });
+        document.addEventListener('keydown', hide);
+        document.querySelectorAll('.stage [data-switch]').forEach((group) => {
+          group.querySelectorAll('[data-set]').forEach((btn) => btn.addEventListener('click', () => {
+            group.dataset.show = btn.dataset.set;
+            group.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          }));
+        });
+      })();
+    </script>
+  </body>
+</html>
