@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // build-deck.mjs: monthly deck. dtctl query JSON + findings.md -> one self-contained Dynatrace Pages slide deck.
 //   node build-deck.mjs --data <dir> --print-tables
-//   node build-deck.mjs --data <dir> --findings <findings.md> --frontend NAME --environment CTX --out <deck.html> [--style strato|brand]
+//   node build-deck.mjs --data <dir> --findings <findings.md> --frontend NAME --environment CTX --out <deck.html>
 // Exit 3: the findings break a slide rule (each problem is printed). Fix findings.md and rerun.
 import fs from "node:fs";
 import path from "node:path";
@@ -17,12 +17,11 @@ export const SPEC = [
   { key: "cwv", heading: "Core Web Vitals", headline: true, maxBullets: 3, maxWords: 70 },
   { key: "pages", heading: "Top Pages", headline: true, maxBullets: 3, maxWords: 70 },
   { key: "errors", heading: "Errors", headline: true, maxBullets: 3, maxWords: 70 },
-  { key: "next", heading: "Next Steps", headline: false, maxBullets: 3, maxWordsEach: 30 },
 ];
-const SLIDE = { traffic: 3, cwv: 4, pages: 5, errors: 6, topErrors: 7, next: 8, method: 9 };
+const SLIDE = { traffic: 3, cwv: 4, pages: 5, errors: 6, topErrors: 7, method: 8 };
 const W = 1128; // chart width inside a main-column card
 
-export function buildDeck({ data: d, findings: f, frontend, environment, generatedAt, sampling = "", style = "strato" }) {
+export function buildDeck({ data: d, findings: f, frontend, environment, generatedAt, sampling = "" }) {
   const ctx = { crumb: "Business Insights · Monthly Review", period: d.monthLabel, frontend };
   const mom = d.monthOverMonth;
   const vs = mom ? `vs ${mom.prevMonthLabel.split(" ")[0]}` : "";
@@ -101,11 +100,6 @@ export function buildDeck({ data: d, findings: f, frontend, environment, generat
   <div class="card"><div class="card-h"><h3>Failed requests</h3></div><table class="tbl"><thead><tr><th>Count</th><th>Request</th></tr></thead><tbody>${req.map((r) => `<tr>${K.barCell(r.count, maxOf(req))}<td class="clip" title="${K.esc(`${r.method} ${r.status} ${r.host || ""}${r.path}`)}"><span class="status s${String(r.status)[0]}">${K.esc(r.status)}</span> <span class="method">${K.esc(r.method)}</span> <code>${K.esc(r.path)}</code></td></tr>`).join("") || `<tr><td colspan="2" class="empty">No failed requests recorded.</td></tr>`}</tbody></table></div>`,
   }, ctx);
 
-  const next = K.contentSlide({
-    label: "Next steps", n: SLIDE.next, kicker: "Next steps", cls: "s-next", headline: "Recommended next steps",
-    body: `<ol class="steps">${f.next.bullets.map((b, i) => `<li><span class="step-n">${String(i + 1).padStart(2, "0")}</span><div class="step-t">${b}</div></li>`).join("")}</ol>`,
-  }, ctx);
-
   const method = K.contentSlide({
     label: "Method and definitions", n: SLIDE.method, kicker: "Method", cls: "s-two", headline: "How to read this review",
     body: `<div class="card"><div class="card-h"><h3>About this review</h3></div><dl class="facts">
@@ -118,7 +112,7 @@ export function buildDeck({ data: d, findings: f, frontend, environment, generat
       <p class="fine">Each figure is the 75th percentile (p75): three in four page loads were at least this good. These are Google’s thresholds.</p></div>`,
   }, ctx);
 
-  return K.buildPage({ skillRoot: SKILL_ROOT, style, title: `${frontend} · Monthly Review · ${d.monthLabel}`, slides: [title, summary, traffic, cwv, pages, errors, topErrors, next, method] });
+  return K.buildPage({ skillRoot: SKILL_ROOT, title: `${frontend} · Monthly Review · ${d.monthLabel}`, slides: [title, summary, traffic, cwv, pages, errors, topErrors, method] });
 }
 
 const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -132,8 +126,8 @@ if (isMain) {
   try { findings = K.parseFindings(fs.readFileSync(a.findings, "utf8"), SPEC); }
   catch (e) { if (!e.findings) throw e; console.error(e.message); process.exit(3); }
   const generatedAt = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
-  const html = buildDeck({ data, findings, frontend: a.frontend, environment: a.environment || "", generatedAt, sampling: K.samplingNote(a.data), style: a.style || "strato" });
+  const html = buildDeck({ data, findings, frontend: a.frontend, environment: a.environment || "", generatedAt, sampling: K.samplingNote(a.data) });
   fs.mkdirSync(path.dirname(path.resolve(a.out)), { recursive: true });
   fs.writeFileSync(a.out, html);
-  console.log(`Wrote ${a.out} · ${data.monthLabel} · 9 slides · ${Math.round(html.length / 1024)} KB`);
+  console.log(`Wrote ${a.out} · ${data.monthLabel} · 8 slides · ${Math.round(html.length / 1024)} KB`);
 }

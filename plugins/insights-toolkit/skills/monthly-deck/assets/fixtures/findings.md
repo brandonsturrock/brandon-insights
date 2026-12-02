@@ -20,8 +20,3 @@ Headline: Failing product images drive the request errors
 - **Failed product images dominate.** All ten top failed requests are `GET` 500s on product photos under `/api/images/`, about 40,000 each.
 - **Nov 13–14 stand out.** Sessions with a request error jumped to 16.2% and 9.5%, against 2–3% on a typical day. Nov 13 was also the quietest traffic day.
 - **JavaScript errors are rare** but reached 23 on Nov 30, against a handful on most days.
-
-## Next Steps
-- **Fix the image service.** Find out why `/api/images/` returns 500 for product photos; it is the largest source of errors.
-- **Check what changed on Nov 13–14**, when request errors spiked, and on the late-November days layout shift returned.
-- **Confirm mobile coverage.** No phone traffic was recorded; check whether mobile visitors are monitored.

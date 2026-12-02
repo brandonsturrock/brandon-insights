@@ -13,8 +13,3 @@ Headline: A late-August regression made clicks slow until November
 Headline: Every browser saw the same regression and the same recovery
 - **No browser lags behind.** Firefox, Safari, Edge and Chrome all had INP of 1.74–1.76s in October and 87–88ms in November, which points to a site-side cause, not a browser one.
 - **Visits are spread evenly.** Firefox, Safari and Edge each carry 166,000–173,000 November visits; Chrome has 114,172.
-
-## Next Steps
-- **Look for a release the week of Aug 18.** Responsiveness and layout shift worsened together that week, which makes it the candidate starting point.
-- **Keep what fixed it.** Check what changed the weeks of Oct 27 and Nov 3 so the fix isn't undone.
-- **Watch weekly INP.** A jump past 200ms should be caught within a week, not after ten.

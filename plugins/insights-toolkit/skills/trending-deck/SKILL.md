@@ -1,15 +1,13 @@
 ---
 name: trending-deck
-description: Generate a customer-facing Dynatrace RUM six-month trend review as an interactive slide deck published to Dynatrace Pages — traffic trends, Core Web Vitals over time, browser and device breakdown and recommended next steps. Use when the user asks for a "trending deck", "trend deck", "6-month deck", "trending slides", "trending report in Pages", "trend slideshow", or a frontend/application's six-month trend as a Pages presentation. For the PDF version use the tools plugin's trending-report.
+description: Generate a customer-facing Dynatrace RUM six-month trend review as an interactive slide deck published to Dynatrace Pages — traffic trends, Core Web Vitals over time, and browser and device breakdown. Use when the user asks for a "trending deck", "trend deck", "6-month deck", "trending slides", "trending report in Pages", "trend slideshow", or a frontend/application's six-month trend as a Pages presentation. For the PDF version use the tools plugin's trending-report.
 ---
 
 # Dynatrace RUM Trending Deck
 
-A 7-slide Pages presentation of the last six full calendar months: title, executive summary, traffic, Core Web Vitals trend, browser and device (with a Visits / LCP / INP / CLS switch), next steps, and method. For the last-month deep-dive use `monthly-deck`. The queries supply the data; you write the findings into fixed slots. The layout is fixed, so every run produces the same deck structure.
+A 6-slide Pages presentation of the last six full calendar months: title, executive summary, traffic, Core Web Vitals trend, browser and device (with a Visits / LCP / INP / CLS switch), and method. For the last-month deep-dive use `monthly-deck`. The queries supply the data; you write the findings into fixed slots. The layout is fixed, so every run produces the same deck structure.
 
 **Shell:** every command is bash. On Windows it runs in Claude Code's Git Bash; never translate to PowerShell (if the shell is PowerShell, Step 0 stops the run). Shell state does not persist between Bash calls, so substitute literal values for `$CONTEXT`, `$PUBLISH`, `$WORK`, `$NAME` and `<SKILL_BASE_DIR>` in every command (`$HOME` stays as is). Write `<SKILL_BASE_DIR>` (this skill's base directory) with forward slashes (`C:/Users/...` on Windows) and quote the whole script path if it contains spaces.
-
-**Flags:** `--style brand` builds the Dynatrace brand look instead of the default Strato look. Both styles are kept while one is chosen.
 
 ## Step 0 - Precheck
 
@@ -82,14 +80,14 @@ node <SKILL_BASE_DIR>/scripts/push-page.mjs --in "$WORK/$NAME.html" --name "<FRO
 
 - It prints `created: <url>` or `updated: <url>`. Reply with:
   - the page name and the link;
-  - "7 slides: arrow keys or the on-screen buttons move between them, and O opens the overview";
+  - "6 slides: arrow keys or the on-screen buttons move between them, and O opens the overview";
   - "The page is private to you until you share it in Pages."
 - Exit 2: dtctl is missing, so tell the user to run `/tools:setup`. Any other non-zero exit: show the output, say the deck is kept at `$WORK/$NAME.html`, and stop.
 
 ## Changes after publishing
 
-If the user asks for edits (wording, a finding, the style):
-1. Change `findings.md`, or the flag.
+If the user asks for edits (wording, a finding):
+1. Change `findings.md`.
 2. Rerun Step 4.
 3. Rerun Step 5 with `--note "Before: <what changed>"` (max 128 characters).
 

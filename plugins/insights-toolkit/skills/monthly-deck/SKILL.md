@@ -1,15 +1,13 @@
 ---
 name: monthly-deck
-description: Generate a customer-facing Dynatrace RUM monthly review as an interactive slide deck published to Dynatrace Pages — daily traffic, Core Web Vitals, top pages, top errors and recommended next steps for the last full calendar month. Use when the user asks for a "monthly deck", "monthly review deck", "monthly slides", "monthly report in Pages", "monthly slideshow", or a frontend/application's last-month review as a Pages presentation. For the PDF version use the tools plugin's monthly-report.
+description: Generate a customer-facing Dynatrace RUM monthly review as an interactive slide deck published to Dynatrace Pages — daily traffic, Core Web Vitals, top pages and top errors for the last full calendar month. Use when the user asks for a "monthly deck", "monthly review deck", "monthly slides", "monthly report in Pages", "monthly slideshow", or a frontend/application's last-month review as a Pages presentation. For the PDF version use the tools plugin's monthly-report.
 ---
 
 # Dynatrace RUM Monthly Deck
 
-A 9-slide Pages presentation of the last full calendar month: title, executive summary, traffic, Core Web Vitals, top pages, error trends, top errors, next steps, and method. The queries supply the data; you write the findings into fixed slots. The layout is fixed, so every run produces the same deck structure.
+An 8-slide Pages presentation of the last full calendar month: title, executive summary, traffic, Core Web Vitals, top pages, error trends, top errors, and method. The queries supply the data; you write the findings into fixed slots. The layout is fixed, so every run produces the same deck structure.
 
 **Shell:** every command is bash. On Windows it runs in Claude Code's Git Bash; never translate to PowerShell (if the shell is PowerShell, Step 0 stops the run). Shell state does not persist between Bash calls, so substitute literal values for `$CONTEXT`, `$PUBLISH`, `$WORK`, `$NAME` and `<SKILL_BASE_DIR>` in every command (`$HOME` stays as is). Write `<SKILL_BASE_DIR>` (this skill's base directory) with forward slashes (`C:/Users/...` on Windows) and quote the whole script path if it contains spaces.
-
-**Flags:** `--style brand` builds the Dynatrace brand look instead of the default Strato look. Both styles are kept while one is chosen.
 
 ## Step 0 - Precheck
 
@@ -82,14 +80,14 @@ node <SKILL_BASE_DIR>/scripts/push-page.mjs --in "$WORK/$NAME.html" --name "<FRO
 
 - It prints `created: <url>` or `updated: <url>`. Reply with:
   - the page name and the link;
-  - "9 slides: arrow keys or the on-screen buttons move between them, and O opens the overview";
+  - "8 slides: arrow keys or the on-screen buttons move between them, and O opens the overview";
   - "The page is private to you until you share it in Pages."
 - Exit 2: dtctl is missing, so tell the user to run `/tools:setup`. Any other non-zero exit: show the output, say the deck is kept at `$WORK/$NAME.html`, and stop.
 
 ## Changes after publishing
 
-If the user asks for edits (wording, a finding, the style):
-1. Change `findings.md`, or the flag.
+If the user asks for edits (wording, a finding):
+1. Change `findings.md`.
 2. Rerun Step 4.
 3. Rerun Step 5 with `--note "Before: <what changed>"` (max 128 characters).
 

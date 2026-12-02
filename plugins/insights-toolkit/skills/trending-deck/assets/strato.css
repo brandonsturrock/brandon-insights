@@ -159,13 +159,6 @@
       /* Two equal cards (top errors, method) */
       .s-two .body { grid-template-columns: 1fr 1fr; gap: 32px; }
 
-      /* Next steps */
-      .s-next .body { display: flex; align-items: stretch; }
-      .steps { flex: 1; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-      .steps li { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 40px 40px; }
-      .step-n { display: block; font-size: 72px; font-weight: 600; color: var(--accent); margin-bottom: 28px; }
-      .step-t { font-size: 32px; line-height: 1.42; }
-
       /* Method */
       .facts { display: grid; grid-template-columns: 180px 1fr; gap: 14px 20px; font-size: 25px; }
       .facts dt { color: var(--muted); }

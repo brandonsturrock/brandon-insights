@@ -5,8 +5,7 @@ charts, tables and KPI tiles already show the numbers. Your job is what the
 numbers **mean**:
 - what changed;
 - who it affects;
-- which sections share a cause;
-- what to do next.
+- which sections share a cause.
 
 A bullet that restates a chart in words adds nothing.
 
@@ -18,7 +17,6 @@ A bullet that restates a chart in words adds nothing.
 | `## Core Web Vitals` | slide 4 (LCP / INP / CLS rows) | headline + column |
 | `## Top Pages` | slide 5 (busiest pages table) | headline + column |
 | `## Errors` | slide 6 (error rates, daily error events) | headline + column |
-| `## Next Steps` | slide 8, one card per bullet | cards |
 
 The four headlines also form the executive summary on slide 2. Read
 together, they should tell the month's story.
@@ -140,20 +138,11 @@ Headline: ...
 ## Errors
 Headline: ...
 - ...
-
-## Next Steps
-- **<action>** <why, from the data>
-- ...
 ```
 
 - **Traffic, Core Web Vitals, Top Pages, Errors:** one `Headline:` line, then
   1–3 bullets with at most 70 words per section. Inline code (`/path`)
   counts double.
-- **Next Steps:** 1–3 bullets, at most 30 words each, and no headline. Each
-  is an action the customer can take, grounded in a finding: the
-  highest-traffic page with poor or needs-improvement LCP ("**Run a
-  full-page analysis on `/checkout`.**"), the dominant error, the date to
-  investigate.
 - **Nothing notable in a section:** still write a headline (e.g. "Traffic
   held steady through the month") and exactly `- No notable changes.`
 - **Lead with the verdict**, then the evidence. No filler ("notably",

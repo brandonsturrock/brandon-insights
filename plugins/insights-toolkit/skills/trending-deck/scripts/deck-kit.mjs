@@ -213,12 +213,9 @@ export const notes = (f, title = "What it means") =>
   `<aside class="notes"><h3>${title}</h3><ul>${f.bullets.map((b) => `<li>${b}</li>`).join("")}</ul></aside>`;
 
 // ── page assembly ────────────────────────────────────────────────────────
-export const STYLES = ["strato", "brand"]; // ponytail: comparison only; drop the loser and this switch once one is picked.
-
-export function buildPage({ skillRoot, style, title, slides }) {
-  if (!STYLES.includes(style)) throw new Error(`--style must be one of ${STYLES.join(", ")}`);
+export function buildPage({ skillRoot, title, slides }) {
   const shell = fs.readFileSync(path.join(skillRoot, "assets", "shell.html"), "utf8");
-  const css = fs.readFileSync(path.join(skillRoot, "assets", `${style}.css`), "utf8");
+  const css = fs.readFileSync(path.join(skillRoot, "assets", "strato.css"), "utf8");
   const html = shell
     .replace("__STYLE__", () => css)
     .replace(/__TITLE__/g, () => esc(title))

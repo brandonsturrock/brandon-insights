@@ -5,8 +5,7 @@ charts, month tiles and browser panels already show the numbers. Your job is
 what the trend **means**:
 - is the site getting better or worse for visitors;
 - why;
-- which segments are behind it;
-- what to do next.
+- which segments are behind it.
 
 A bullet that restates a line chart in words adds nothing.
 
@@ -17,7 +16,6 @@ A bullet that restates a line chart in words adds nothing.
 | `## Traffic` | slide 3 (weekly sessions, month tiles) | headline + "What it means" column |
 | `## Core Web Vitals` | slide 4 (LCP / INP / CLS rows, weekly trend) | headline + column |
 | `## Browser & Device` | slide 5 (top browser × device panels) | headline + column |
-| `## Next Steps` | slide 6, one card per bullet | cards |
 
 The three headlines also form the executive summary on slide 2. Read
 together, they should tell the six-month story.
@@ -134,17 +132,10 @@ Headline: ...
 ## Browser & Device
 Headline: ...
 - ...
-
-## Next Steps
-- **<action>** <why, from the data>
 ```
 
 - **Traffic, Core Web Vitals, Browser & Device:** one `Headline:` line, then
   1–3 bullets with at most 70 words per section. Inline code counts double.
-- **Next Steps:** 1–3 bullets, at most 30 words each, and no headline. The
-  first is the outlook: the one metric or segment to watch or fix next, and
-  why. Each one is an action grounded in a finding, such as the week to
-  investigate or the segment to fix.
 - **Nothing notable in a section:** still write a headline (e.g. "Traffic
   held steady across the six months") and exactly `- No notable changes.`
 - **Lead with the verdict**, then the evidence. No filler ("notably",
