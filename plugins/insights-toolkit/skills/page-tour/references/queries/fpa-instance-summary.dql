@@ -1,0 +1,17 @@
+fetch user.events, from: {{.timeframe}}
+| filter view.instance_id == toUid("{{.view_instance}}")
+| filter characteristics.has_page_summary == true
+| fields
+    performance.time_origin, client_start_time,
+    ttfb.value, ttfb.status,
+    ttfb.dns_duration, ttfb.connection_duration,
+    ttfb.waiting_duration, ttfb.request_duration, ttfb.cache_duration,
+    web_vitals.largest_contentful_paint, lcp.status,
+    web_vitals.first_contentful_paint, fcp.status,
+    web_vitals.first_paint, fp.status,
+    lcp.url, lcp.ui_element.tag_name,
+    dt.rum.session.id, start_time,
+    page.url.full, page.title, browser.name, browser.version,
+    device.type, os.name, frontend.name,
+    long_task.all.slowest_occurrences
+| limit 1

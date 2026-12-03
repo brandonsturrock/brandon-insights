@@ -1,0 +1,2869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waterfall tour — {{APPLICATION}} {{PAGE_TITLE}}</title>
+<!-- Pages theming: the Pages app sets data-theme on <html>. Light is the
+     default on :root, dark overrides it. The ported FPA CSS reads only the
+     --dt-* names below, so both palettes drive every rule without edits. -->
+<style>
+  :root {
+    color-scheme: light;
+    --dt-bg-base: #ffffff;
+    --dt-bg-container: #f5f5f8;
+    --dt-bg-container-subtle: #fafafb;
+    --dt-text-primary: #2c2d4d;
+    --dt-text-secondary: #595a7d;
+    --dt-border-default: #dadbe4;
+    --dt-critical: #bb0731;
+    --dt-warning: #8a6200;
+    --dt-success: #1f7a63;
+    --dt-primary: #4d51d7;
+    --chip-ink: #19192c;          /* phase-marker chips are pale in both themes */
+    --dt-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --dt-font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --dt-radius: 9px;
+    --dt-shadow-overlay: 0 4px 20px rgba(25, 25, 44, .18);
+    --dt-space-8: 8px; --dt-space-16: 16px; --dt-space-32: 32px;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --dt-bg-base: #19192c;
+    --dt-bg-container: #212135;
+    --dt-bg-container-subtle: #19192c;
+    --dt-text-primary: #ebecff;
+    --dt-text-secondary: #b1b2d2;
+    --dt-border-default: #3b3b52;
+    --dt-critical: #ff999c;
+    --dt-warning: #eea83f;
+    --dt-success: #6fc3ba;
+    --dt-primary: #adb0ff;
+    --dt-shadow-overlay: 0 4px 20px rgba(0, 0, 0, .6);
+  }
+  body { background: var(--dt-bg-base); color: var(--dt-text-primary);
+         font-family: var(--dt-font-sans); margin: 0; padding: var(--dt-space-32); }
+  @media (max-width: 640px) { body { padding: 12px !important; } }
+
+  /* ── App header + tabs ── */
+  .app-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .app-kind { margin: 0 0 4px; font-size: 12px; color: var(--dt-text-secondary); }
+  .app-title { margin: 0; font-size: 24px; font-weight: 600; overflow-wrap: anywhere; }
+  .app-title .h-app { color: var(--dt-text-secondary); }
+  .app-title .h-sep { color: var(--dt-text-secondary); font-weight: 400; margin: 0 10px; }
+  .app-title .h-page { font-family: var(--dt-font-mono); font-size: 21px; }
+  .app-meta { font-size: 12px; color: var(--dt-text-secondary); }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--dt-border-default); margin: 0 0 24px; overflow-x: auto; }
+  .tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: 10px 16px; font: inherit; font-size: 14px; font-weight: 600; color: var(--dt-text-secondary); cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: var(--dt-text-primary); }
+  .tab[aria-selected="true"] { color: var(--dt-primary); border-bottom-color: var(--dt-primary); }
+  .tab:focus-visible { outline: 1px dashed var(--dt-primary); outline-offset: -4px; }
+  .tabpanel[hidden] { display: none; }
+  /* The waterfall has fixed label columns; narrow screens scroll it sideways. */
+  #waterfall-slot, #longtask-labels-slot { overflow-x: auto; }
+  .waterfall { min-width: 860px; }
+
+  /* ── Tour stage: a 1600×900 canvas scaled to the frame width ── */
+  .tour-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    border: 1px solid var(--dt-border-default); border-radius: var(--dt-radius); background: var(--dt-bg-base); }
+  #stage { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0;
+    font-family: var(--dt-font-sans); color: var(--dt-text-primary); overflow: hidden; font-variant-numeric: tabular-nums; }
+  #stage * { box-sizing: border-box; }
+  .st-top { position: absolute; left: 48px; right: 48px; top: 26px; height: 40px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: var(--dt-text-secondary); }
+  .st-top b { color: var(--dt-text-primary); font-weight: 600; }
+  .st-top code { font-family: var(--dt-font-mono); color: var(--dt-text-primary); }
+  .st-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-chapter { font-weight: 600; color: var(--dt-primary); flex-shrink: 0; white-space: nowrap; padding-left: 24px; }
+  .st-wf { position: absolute; left: 48px; top: 84px; width: 1504px; height: 560px; border: 1px solid var(--dt-border-default); border-radius: 12px; overflow: hidden; background: var(--dt-bg-base); }
+  .st-head { position: absolute; left: 0; right: 0; top: 0; height: 48px; border-bottom: 2px solid var(--dt-border-default); background: var(--dt-bg-container-subtle); }
+  .st-colhd { position: absolute; bottom: 7px; font-size: 14px; color: var(--dt-text-secondary); }
+  .st-tick { position: absolute; bottom: 7px; padding-left: 4px; font-size: 13px; color: var(--dt-text-secondary); white-space: nowrap; }
+  .st-tline { position: absolute; top: 48px; bottom: 0; width: 1px; background: color-mix(in srgb, var(--dt-border-default) 60%, transparent); }
+  .st-rows { position: absolute; left: 0; right: 0; top: 50px; height: 462px; overflow: hidden; }
+  .st-row { position: absolute; left: 0; right: 0; display: flex; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--dt-border-default) 55%, transparent); }
+  .st-row .hl { position: absolute; inset: 0; background: color-mix(in srgb, var(--dt-primary) 11%, transparent); box-shadow: inset 4px 0 0 var(--dt-primary); }
+  .st-lbl { position: relative; width: 380px; padding: 0 10px 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dt-text-secondary); }
+  /* Zoomed rows have a larger font: clip the start of the URL, not the end that names the file. */
+  .st-lbl { direction: rtl; text-align: left; } .st-lbl > span { direction: ltr; unicode-bidi: embed; }
+  .st-typ { position: relative; width: 56px; text-align: center; text-transform: uppercase; font-weight: 600; }
+  .st-dur { position: relative; width: 96px; text-align: right; padding-right: 16px; color: var(--dt-text-secondary); }
+  .st-tl { position: absolute; top: 0; bottom: 0; left: 532px; right: 0; overflow: hidden; }
+  .st-bar { position: absolute; top: 22%; bottom: 22%; min-width: 2px; border-radius: 2px; }
+  .st-bar.stall { border-left: 2px solid #8B96A5; }
+  .st-bar.stall::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #8B96A5; }
+  .st-tag { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 14px; font-weight: 700; padding: 1px 7px; border-radius: 4px;
+    color: var(--dt-primary); background: color-mix(in srgb, var(--dt-primary) 13%, var(--dt-bg-base)); border: 1px solid color-mix(in srgb, var(--dt-primary) 40%, transparent); }
+  .st-tag.crit { color: var(--dt-critical); background: color-mix(in srgb, var(--dt-critical) 12%, var(--dt-bg-base)); border-color: color-mix(in srgb, var(--dt-critical) 40%, transparent); }
+  .st-ovl { position: absolute; top: 48px; bottom: 0; left: 532px; right: 0; overflow: hidden; pointer-events: none; }
+  .st-lt { position: absolute; top: 0; bottom: 48px; background: var(--dt-critical); }
+  .st-mline { position: absolute; top: 0; bottom: 48px; width: 2px; }
+  .st-mhd { position: absolute; top: 0; height: 48px; left: 532px; right: 0; overflow: hidden; }
+  .st-chip { position: absolute; top: 5px; transform-origin: 50% 100%; white-space: nowrap; font-size: 13px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; color: var(--chip-ink); }
+  .st-playhead { position: absolute; top: 0; bottom: 48px; width: 2px; background: var(--dt-primary); }
+  .st-ptime { position: absolute; top: 5px; font-size: 13px; font-weight: 700; color: var(--dt-bg-base); background: var(--dt-primary); padding: 2px 7px; border-radius: 4px; transform: translateX(-50%); white-space: nowrap; }
+  .st-lane { position: absolute; left: 532px; right: 0; bottom: 0; height: 48px; border-top: 1px solid var(--dt-border-default); background: var(--dt-bg-container-subtle); overflow: hidden; }
+  .st-span { position: absolute; top: 9px; height: 12px; border: 2px solid var(--dt-critical); border-top: 0; }
+  .st-span-l { position: absolute; top: 23px; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--dt-critical); transform: translateX(-50%); }
+  .st-callout { position: absolute; width: 400px; padding: 12px 16px; font-size: 18px; line-height: 1.35; border-radius: 10px;
+    background: var(--dt-bg-container); border: 1px solid var(--dt-primary); box-shadow: var(--dt-shadow-overlay); }
+  .st-cline { position: absolute; height: 2px; background: var(--dt-primary); transform-origin: 0 50%; }
+  .st-cdot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--dt-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--dt-primary) 30%, transparent); }
+  .st-cap { position: absolute; left: 48px; right: 48px; top: 668px; height: 200px; display: flex; gap: 40px; }
+  .st-cap-text { flex: 1; min-width: 0; }
+  .st-title { font-size: 38px; font-weight: 650; line-height: 1.15; letter-spacing: -.01em; }
+  .st-body { margin-top: 12px; font-size: 23px; line-height: 1.42; color: var(--dt-text-secondary); max-width: 1020px; }
+  .st-body b { color: var(--dt-text-primary); font-weight: 600; }
+  .st-body code, .st-title code, .st-callout code, .st-card code { font-family: var(--dt-font-mono); font-size: .88em; color: var(--dt-text-primary); }
+  .st-stat { width: 340px; flex: none; align-self: flex-start; padding: 18px 22px; border-radius: 12px; background: var(--dt-bg-container); border: 1px solid var(--dt-border-default); border-top: 5px solid var(--st-tone, var(--dt-primary)); }
+  .st-stat-v { font-size: 56px; font-weight: 700; line-height: 1; color: var(--st-tone, var(--dt-primary)); }
+  .st-stat-l { margin-top: 10px; font-size: 18px; line-height: 1.3; color: var(--dt-text-secondary); }
+  .st-veil { position: absolute; inset: 0; background: color-mix(in srgb, var(--dt-bg-base) 88%, transparent); }
+  .st-card { position: absolute; left: 50%; top: 50%; width: 1180px; transform: translate(-50%, -50%); }
+  .st-card-k { font-size: 20px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dt-primary); }
+  .st-card-t { margin-top: 14px; font-size: 58px; line-height: 1.1; font-weight: 650; letter-spacing: -.015em; }
+  .st-card-s { margin-top: 22px; font-size: 25px; line-height: 1.4; color: var(--dt-text-secondary); }
+  .st-points { margin: 34px 0 0; padding: 0; list-style: none; display: grid; gap: 18px; }
+  .st-points li { display: grid; grid-template-columns: 52px 1fr; gap: 18px; align-items: start; font-size: 27px; line-height: 1.35; }
+  .st-points .n { display: grid; place-items: center; height: 44px; border-radius: 10px; font-weight: 700; color: var(--dt-primary); background: color-mix(in srgb, var(--dt-primary) 14%, transparent); }
+  .st-points b { font-weight: 650; }
+  .st-ghost { position: absolute; top: 22%; bottom: 22%; border: 2px dashed var(--dt-text-secondary); border-radius: 3px; }
+  .st-was { background: none !important; }
+  .st-mline.st-was { width: 0; border-left: 2px dashed var(--dt-text-secondary); }
+  .st-chip.st-was { color: var(--dt-text-secondary); border: 1px dashed var(--dt-text-secondary); background: var(--dt-bg-base) !important; }
+  .st-badge { position: absolute; left: 14px; top: 64px; z-index: 2; font-size: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 12px; border-radius: 6px;
+    color: var(--dt-text-secondary); background: var(--dt-bg-container); border: 1px solid var(--dt-border-default); }
+  .st-badge.fixed { color: var(--dt-success); border-color: color-mix(in srgb, var(--dt-success) 50%, transparent); background: color-mix(in srgb, var(--dt-success) 12%, var(--dt-bg-base)); }
+  .st-note { margin-top: 10px; font-size: 17px; line-height: 1.4; color: var(--dt-text-secondary); }
+  .st-est { display: inline-block; margin-right: 10px; padding: 1px 8px; border-radius: 4px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--dt-warning); border: 1px solid color-mix(in srgb, var(--dt-warning) 50%, transparent); }
+  .st-lt-split { background: repeating-linear-gradient(90deg, var(--dt-critical) 0 12px, transparent 12px 26px); }
+  .st-cmp { position: absolute; left: 48px; top: 84px; width: 1504px; height: 560px; border: 1px solid var(--dt-border-default); border-radius: 12px; background: var(--dt-bg-base); padding: 34px 0 0; }
+  .st-cmp-h { margin: 0 0 26px 40px; font-size: 20px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dt-text-secondary); }
+  .st-cmp-row { position: relative; height: 80px; }
+  .st-cmp-l { position: absolute; left: 40px; width: 320px; top: 50%; transform: translateY(-50%); font-size: 23px; font-weight: 600; line-height: 1.25; }
+  .st-cmp-bar { position: absolute; left: 380px; top: 18px; height: 44px; border-radius: 6px; background: var(--dt-success); }
+  .st-cmp-row.today .st-cmp-bar { background: var(--dt-text-secondary); }
+  .st-cmp-v { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 26px; }
+  .st-cmp-v b { font-weight: 700; } .st-cmp-v span { margin-left: 12px; font-size: 18px; color: var(--dt-text-secondary); }
+  .st-cmp-floor { position: absolute; top: 80px; bottom: 54px; border-left: 2px dashed var(--dt-text-secondary); }
+  .st-cmp-floor span { position: absolute; bottom: -34px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 16px; color: var(--dt-text-secondary); }
+  .st-progress { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--dt-primary); }
+
+  .tour-poster { position: absolute; inset: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; padding: 0; }
+  .tour-poster span { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--dt-primary); color: var(--dt-bg-base); font-size: 34px; box-shadow: var(--dt-shadow-overlay); }
+  .tour-poster[hidden] { display: none; }
+  .tour-ctrl { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .tour-ctrl input[type=range] { flex: 1 1 240px; accent-color: var(--dt-primary); }
+  .tour-time { font-size: 12px; color: var(--dt-text-secondary); font-variant-numeric: tabular-nums; min-width: 84px; }
+  .tour-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .tour-chapters button { appearance: none; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--dt-border-default); background: var(--dt-bg-container); color: var(--dt-text-secondary); }
+  .tour-chapters button[aria-current="true"] { border-color: var(--dt-primary); color: var(--dt-primary); font-weight: 600; }
+  .tour-note { font-size: 12px; color: var(--dt-text-secondary); margin: 10px 0 0; }
+  .panel { background: var(--dt-bg-container); border: 1px solid var(--dt-border-default);
+           border-radius: var(--dt-radius); padding: var(--dt-space-16);
+           margin-bottom: var(--dt-space-32); }
+  /* Masthead: logo, a hairline divider, the team lockup, and the build date on
+     the far side. Deliberately quiet — a deliverable looks official because the
+     mark is placed with confidence and the rule under it is crisp, not because
+     the branding is large. The logo is sized in one place, by width, and the
+     viewBox carries the aspect ratio. */
+  .report-header { display: flex; align-items: center; justify-content: space-between;
+    gap: var(--dt-space-16); flex-wrap: wrap;
+    padding-bottom: 14px; margin-bottom: 34px;
+    border-bottom: 1px solid var(--dt-border-default); }
+  .brand { display: flex; align-items: center; gap: 14px; color: var(--dt-text-primary); }
+  .dt-logo { width: 150px; height: auto; display: block; flex: none; }
+  .brand-rule { width: 1px; align-self: stretch; min-height: 20px;
+    background: var(--dt-border-default); }
+  /* An all-caps lockup, not UI copy — the one place the report shouts, and it
+     shouts quietly: tracked out, small, and in the secondary ink so it sits
+     beside the mark rather than competing with it. */
+  .brand-team { font-size: var(--wf-text-small); font-weight: 700;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--dt-text-secondary);
+    white-space: nowrap; }
+  .brand-meta { font-size: var(--wf-text-small); color: var(--text-subdued); }
+
+  h1, h2 { font-weight: 600; margin: 0 0 var(--dt-space-16); }
+  /* The title block sits between two hard edges — the masthead rule above and
+     the first panel below — so it gets room to be the thing you land on. */
+  .doc-title { margin: 0 0 var(--dt-space-32); }
+  .doc-kind { margin: 0 0 5px; font-size: var(--wf-text-small); color: var(--text-subdued); }
+  /* Application › page, both at display size. The report is about one page of
+     one application and neither half is subordinate, so the two carry equal
+     weight and are separated by hue and face rather than by size: the
+     application recedes to the subdued ink, the page holds the full-strength
+     ink and is set in mono because it is a literal path. Sizing the page down
+     to a caption — the first attempt — made the subject of the report the
+     smallest text in its own title. */
+  h1 { font-size: 27px; line-height: 1.25; letter-spacing: -.01em; margin: 0;
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 2px; }
+  .h-app { color: var(--text-subdued); font-weight: 600; }
+  .h-sep { color: var(--text-subdued); font-weight: 400; margin: 0 10px; }
+  /* Mono runs optically larger than the sans at the same nominal size, so the
+     page steps down 3px to sit level with the application beside it. */
+  .h-page { font-family: var(--dt-font-mono); font-size: 24px; font-weight: 700;
+    color: var(--dt-text-primary); overflow-wrap: anywhere; }
+
+  /* Report context: what was measured, and which single load the waterfall
+     came from. A definition grid rather than a sentence, because these are
+     seven independent facts a reader looks up one at a time — the same reason
+     the resource tables are tables. auto-fit means it reflows to however many
+     columns the width allows instead of a fixed break. */
+  .report-context { display: grid; gap: 14px var(--dt-space-32);
+    grid-template-columns: repeat(auto-fit, minmax(150px, max-content));
+    margin: 0 0 var(--dt-space-32); padding: 0; }
+  .report-context dt { font-size: var(--wf-text-micro); font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--text-subdued);
+    margin: 0 0 3px; }
+  .report-context dd { margin: 0; font-size: var(--wf-text-body);
+    color: var(--text-default); }
+  /* IDs are opaque tokens — a line break inside one turns a copyable value
+     into two fragments, so they never wrap and take a column as wide as they
+     need. */
+  /* Inside the waterfall card the grid is panel furniture rather than document
+     furniture: it sits under the URL with a rule above it and tighter columns,
+     so it reads as this panel's caption and not as a second page header. */
+  .wf-context { margin: 14px 0 var(--dt-space-16); padding-top: 14px;
+    border-top: 1px solid var(--border-subdued);
+    grid-template-columns: repeat(auto-fit, minmax(130px, max-content)); }
+  .report-context .id { font-family: var(--dt-font-mono); font-size: var(--wf-text-small);
+    color: var(--text-subdued); white-space: nowrap; }
+  /* The id keeps its mono treatment inside the link; the accent and the
+     external-link glyph are what mark it as somewhere to go. */
+  .ctx-link { display: inline-flex; align-items: center; gap: 5px;
+    text-decoration: none; color: var(--dt-primary); }
+  .ctx-link .id { color: inherit; }
+  .ctx-link:hover .id, .ctx-link:focus-visible .id { text-decoration: underline; }
+  .ctx-link:focus-visible { outline: 1px dashed var(--dt-primary); outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; }
+  h2 { font-size: var(--wf-text-title); }
+  .example-note { color: var(--dt-warning); font-size: var(--wf-text-body); }
+</style>
+<style>
+  /* v1 custom properties, remapped onto the Strato tokens above.
+     Redefined here rather than edited rule-by-rule, so the ported waterfall
+     rules are unchanged from v1's assets/template.html (deleted in Task 9).
+     Both v1 and v2 are dark themes and Strato's dark roles are loaded, so the
+     surface ramp runs dark base → lighter container, and every foreground mix
+     over --dt-bg-base lightens instead of darkening. Derived shades use
+     color-mix over the tokens — no new hex. Every percentage below was
+     re-measured against the dark canvas and lands at or above the ratio it
+     held on the light build, so they carry over unchanged. */
+  :root {
+    --bg-page:                   var(--dt-bg-base);
+    --bg-surface:                var(--dt-bg-container-subtle);
+    --bg-container:              var(--dt-bg-container);
+    --bg-container-subdued:      var(--dt-bg-container-subtle);
+    --bg-container-emphasized:   color-mix(in srgb, var(--dt-border-default) 45%, var(--dt-bg-container));
+    --bg-container-primary:      color-mix(in srgb, var(--dt-primary) 8%, var(--dt-bg-base));
+    --border-default:            var(--dt-border-default);
+    --border-subdued:            color-mix(in srgb, var(--dt-border-default) 55%, var(--dt-bg-base));
+    --text-default:              var(--dt-text-primary);
+    --text-subdued:              var(--dt-text-secondary);
+    --text-disabled:             color-mix(in srgb, var(--dt-text-secondary) 55%, var(--dt-bg-base));
+    --good:                      var(--dt-success);
+    --warning:                   var(--dt-warning);
+    --critical:                  var(--dt-critical);
+
+    /* One type ramp replaces the ad-hoc 9/10/11/12/13/15/18/20px sizes. */
+    --wf-text-micro: 10px;   /* type column, tick labels, tooltip keys */
+    --wf-text-small: 12px;   /* secondary / dense labels */
+    --wf-text-body:  13px;   /* body */
+    --wf-text-lead:  16px;   /* emphasised numbers */
+    --wf-text-title: 20px;   /* section headings (h2) */
+    --wf-text-display: 24px; /* report heading (h1) */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text-default);
+    font-family: var(--dt-font-sans);
+    font-size: var(--wf-text-body);
+    padding: var(--dt-space-32);
+  }
+  .page-wrap { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: var(--wf-text-display); margin: 0 0 4px; }
+  .subtitle { color: var(--text-subdued); font-size: var(--wf-text-small); margin-bottom: var(--dt-space-32); }
+  .small { font-size: var(--wf-text-small); }
+  .subdued { color: var(--text-subdued); }
+
+  /* ── Metrics panel ─────────────────────────────────────────── */
+  .metrics-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .metric-tile {
+    background: var(--bg-container);
+    border: 1px solid var(--border-default);
+    border-radius: var(--dt-radius);
+    padding: var(--dt-space-16);
+    flex: 1;
+    min-width: 100px;
+  }
+  .metric-tile .label { color: var(--text-subdued); font-size: var(--wf-text-small); display: block; margin-bottom: 4px; }
+  .metric-tile .value { font-size: var(--wf-text-lead); font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
+  .metric-tile .sub { color: var(--text-subdued); font-size: var(--wf-text-small); display: block; margin-top: 2px; }
+
+  .context-box {
+    margin-top: var(--dt-space-16);
+    margin-bottom: var(--dt-space-16);
+    padding: var(--dt-space-8) var(--dt-space-16);
+    background: var(--bg-container);
+    border: 1px solid var(--border-default);
+    border-radius: var(--dt-radius);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+  .context-item { display: flex; gap: 6px; }
+
+  /* ── Controls ──────────────────────────────────────────────── */
+  .controls-row { display: flex; gap: var(--dt-space-16); margin-bottom: var(--dt-space-8); flex-wrap: wrap; align-items: flex-start; }
+  .control-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .control-buttons { display: flex; gap: 6px; }
+  .control-sep { width: 1px; align-self: stretch; background: var(--border-default); }
+  .btn {
+    appearance: none;
+    background: var(--bg-container);
+    border: 1px solid var(--border-default);
+    color: var(--text-default);
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: var(--wf-text-small);
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-container-emphasized); }
+  .btn.active { background: color-mix(in srgb, var(--dt-primary) 12%, var(--dt-bg-base)); border-color: var(--dt-primary); color: var(--dt-primary); font-weight: 600; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Waterfall ─────────────────────────────────────────────── */
+  .waterfall { position: relative; width: 100%; border: 1px solid var(--border-default); border-radius: var(--dt-radius); overflow: hidden; }
+  .wf-header {
+    display: flex;
+    height: 64px;
+    border-bottom: 2px solid var(--border-default);
+    background: var(--bg-surface);
+    position: relative;
+  }
+  .col-label { width: 300px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: flex-end; padding-left: 8px; padding-bottom: 6px; }
+  .col-type  { width: 40px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
+  .col-dur   { width: 80px; flex-shrink: 0; box-sizing: border-box; text-align: right; padding-right: 16px; padding-bottom: 6px; align-self: flex-end; }
+  .col-timeline-hd { flex: 1; position: relative; align-self: stretch; z-index: 10; }
+
+  /* The pill is now only a positioner: each marker inside it carries its own
+     chip. A merged group holds two or three milestones that landed within 2.5%
+     of each other, and one background colour cannot speak for all of them —
+     so they sit as separate chips rather than as coloured words sharing a box. */
+  .pill {
+    position: absolute;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 3px;
+    white-space: nowrap;
+    cursor: crosshair;
+    user-select: none;
+  }
+  .pm-chip {
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: var(--wf-text-micro);
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    line-height: 14px;
+    color: var(--chip-ink);
+  }
+  .sticky-pills {
+    position: fixed;
+    top: 4px;
+    left: 0;
+    right: 0;
+    height: 0;
+    z-index: 100;
+    pointer-events: none;
+    display: none;
+  }
+  .sticky-pills .pill { pointer-events: auto; position: absolute; }
+
+  .tick-label { position: absolute; bottom: 6px; padding-left: 3px; font-size: var(--wf-text-micro); color: var(--text-subdued); white-space: nowrap; }
+
+  .wf-body { position: static; }
+  .wf-overlay { position: absolute; top: 0; bottom: 0; right: 0; }
+  .origin-line, .tick-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-subdued); pointer-events: none; }
+  .phase-line-hit { position: absolute; top: 0; bottom: 0; width: 8px; cursor: crosshair; pointer-events: auto; }
+  .phase-line-hit .phase-line { position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--dt-text-secondary) 60%, transparent); pointer-events: none; }
+  .longtask-block { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--critical) 10%, transparent); pointer-events: none; }
+  .ex-marker { position: absolute; top: 0; bottom: 0; cursor: crosshair; }
+  .ex-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--critical); pointer-events: none; }
+
+  .wf-section-header {
+    display: flex; align-items: center; height: 26px;
+    background: var(--bg-container);
+    border-bottom: 1px solid var(--border-default);
+  }
+  .wf-section-header .lbl {
+    width: 420px; flex-shrink: 0; padding-left: 8px;
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--wf-text-micro);
+  }
+  .wf-section-header .rule { flex: 1; height: 1px; background: var(--border-subdued); }
+
+  .wf-row { display: flex; align-items: center; height: 26px; border-bottom: 1px solid var(--border-subdued); }
+  /* Zebra flattened: the per-row hairline already carries the scan line.
+     Classes retained — renderWaterfall still emits them. */
+  .wf-row.even, .wf-row.odd { background: var(--bg-page); }
+  .wf-row.lcp  { box-shadow: inset 3px 0 0 var(--warning); }
+  .wf-row.pending { background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--warning) 18%, transparent) 0px, color-mix(in srgb, var(--warning) 18%, transparent) 4px, transparent 4px, transparent 10px); }
+  .wf-row:hover { background: var(--bg-container-primary) !important; background-image: none !important; }
+
+  .cell-label {
+    width: 300px; flex-shrink: 0; box-sizing: border-box;
+    padding-left: 8px; padding-right: 4px; overflow: hidden;
+    line-height: 26px; display: flex; align-items: center; gap: 4px;
+    white-space: nowrap; text-overflow: ellipsis;
+  }
+  .cell-label .url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-subdued); }
+  .wf-row:hover .cell-label .url:not(.err) { color: var(--text-default); }
+  .cell-label .url.err { color: var(--critical) !important; }
+  .cell-type { width: 40px; flex-shrink: 0; text-align: center; font-size: var(--wf-text-micro); text-transform: uppercase; line-height: 26px; }
+  .cell-dur  { width: 80px; flex-shrink: 0; box-sizing: border-box; text-align: right; padding-right: 16px; line-height: 26px; color: var(--text-subdued); overflow: hidden; white-space: nowrap; }
+  .cell-dur.err { color: var(--critical); }
+  .wf-row:hover .cell-dur:not(.err) { color: var(--text-default); }
+
+  .cell-timeline { flex: 1; position: relative; height: 100%; overflow: hidden; }
+  .bar { position: absolute; top: 4px; bottom: 4px; min-width: 2px; cursor: crosshair; }
+
+  .stall-tick { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #8B96A5; pointer-events: none; }
+  .stall-dash { position: absolute; left: 2px; right: 0; top: 50%; height: 0; border-top: 1px solid #8B96A5; pointer-events: none; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: var(--dt-space-16); padding-top: var(--dt-space-16); align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+  .legend-sep { width: 1px; height: 16px; background: var(--border-default); margin: 0 4px; }
+  .legend-line { width: 2px; height: 10px; }
+
+  .lcp-status { margin-top: var(--dt-space-16); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .lcp-bar { display: flex; height: 20px; border-radius: 3px; overflow: hidden; margin: 4px 0 8px; }
+  .lcp-bar span { display: block; min-width: 2px; }
+  .lcp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--wf-text-small); color: var(--text-subdued); margin-bottom: var(--dt-space-16); }
+  .lcp-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .lcp-key b { color: var(--text-default); font-weight: 600; }
+  .lcp-sub { font-size: var(--wf-text-micro); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-subdued); margin: var(--dt-space-16) 0 8px; }
+  .xpath { font-family: var(--dt-font-mono); font-size: var(--wf-text-small); word-break: break-all; }
+  .print-only { display: none; }
+  .agg-table .path.lcp-el { display: inline-block; min-width: 240px; white-space: normal; word-break: break-all; }
+  /* The example action's resource URL is too long for a grid cell; give it the row. */
+  #lcp-sample-slot .report-context > div:nth-child(3) { grid-column: 1 / -1; }
+  .lcp-url { font-family: var(--dt-font-mono); word-break: break-all; color: var(--text-subdued); }
+
+  .warn-banner {
+    margin-bottom: 10px; padding: 7px 12px;
+    background: color-mix(in srgb, var(--warning) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+    border-radius: var(--dt-radius); text-align: center; color: var(--warning); font-weight: 700; font-size: var(--wf-text-small);
+  }
+
+  /* ── Tooltips ──────────────────────────────────────────────── */
+  .tooltip {
+    position: fixed;
+    left: -9999px;
+    top: -9999px;
+    z-index: 9999;
+    background: var(--bg-container);
+    border: 1px solid var(--border-default);
+    border-radius: var(--dt-radius);
+    padding: var(--dt-space-8) var(--dt-space-16);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--dt-text-primary) 18%, transparent);
+    pointer-events: none;
+    display: none;
+  }
+  #tooltip { min-width: 260px; max-width: 360px; }
+  #line-tooltip { min-width: 140px; }
+  #ex-tooltip { max-width: 360px; border-color: color-mix(in srgb, var(--critical) 45%, var(--border-default)); }
+  .tt-header { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subdued); }
+  .tt-badge-row { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .tt-badge { font-size: var(--wf-text-micro); font-weight: 700; border-radius: 2px; padding: 0 4px; line-height: 14px; flex-shrink: 0; }
+  .tt-title { font-size: var(--wf-text-small); font-weight: 600; color: var(--text-default); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tt-meta-table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+  .tt-meta-table td { font-size: var(--wf-text-micro); padding-right: 8px; white-space: nowrap; }
+  .tt-meta-table td.v { color: var(--text-default); white-space: normal; word-break: break-all; }
+  .tt-meta-table td.k { color: var(--text-subdued); }
+  .tt-csp-badge { font-size: var(--wf-text-micro); font-weight: 700; color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); border-radius: 2px; padding: 1px 5px; display: inline-block; margin-top: 4px; }
+  .tt-table { border-collapse: collapse; width: 100%; }
+  .tt-sec-hd td { padding-top: 6px; padding-bottom: 3px; font-size: var(--wf-text-micro); font-weight: 700; color: var(--text-subdued); letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1px solid var(--border-subdued); }
+  .tt-row td { font-size: var(--wf-text-small); padding-bottom: 2px; }
+  .tt-row td.k { color: var(--text-subdued); padding-right: 8px; white-space: nowrap; }
+  .tt-row td.v { color: var(--text-default); text-align: right; }
+  .tt-swatch-cell { width: 10px; padding-right: 4px; vertical-align: middle; }
+  .tt-swatch { width: 8px; height: 8px; border-radius: 1px; }
+  .tt-marker-row { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .tt-marker-line { width: 3px; height: 14px; border-radius: 1px; flex-shrink: 0; }
+  .tt-marker-label { font-size: var(--wf-text-small); font-weight: 700; min-width: 36px; }
+  .tt-marker-value { font-size: var(--wf-text-small); color: var(--text-default); }
+  /* Sampled-load title inside the waterfall panel. v1 rendered this as the page
+     <h1>; here the panel <h2> owns the heading, so this is a lead-sized label. */
+  .wf-instance-title { font-size: var(--wf-text-lead); font-weight: 600; margin-bottom: 2px; }
+
+  /* ── Aggregate sections ────────────────────────────────────────
+     One table idiom for all five aggregate tables. Deliberately the same
+     row language as the waterfall: 26px-ish rows, a hairline per row rather
+     than zebra, the same hover wash, tabular numerals on every figure. */
+  .panel-note { color: var(--text-subdued); font-size: var(--wf-text-small); margin: -8px 0 var(--dt-space-16); }
+  .panel-note strong { color: var(--text-default); font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+  .agg-table { width: 100%; border-collapse: collapse; font-size: var(--wf-text-small); }
+  .agg-table th {
+    text-align: left; padding: 0 8px 6px; white-space: nowrap;
+    font-size: var(--wf-text-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-subdued); border-bottom: 1px solid var(--border-default);
+  }
+  .agg-table td { padding: 5px 8px; border-bottom: 1px solid var(--border-subdued); vertical-align: middle; }
+  .agg-table tbody tr:last-child td { border-bottom: none; }
+  .agg-table tbody tr:hover { background: var(--bg-container-primary); }
+  /* width: 1% shrinks numeric columns to their content, so the slack lands in
+     the label column and the figures stay a single scannable block on the
+     right instead of drifting apart as the viewport widens. */
+  .agg-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
+  .agg-table .lead { font-size: var(--wf-text-body); font-weight: 600; }
+  .agg-table .path { font-family: var(--dt-font-mono); color: var(--text-default); white-space: nowrap; }
+
+  /* ── Page experience metric tiles ────────────────────────────────────
+     These replace a percentile table. The table's own objection to charting
+     these five metrics still stands and is worth restating, because it is
+     what shapes the tile: LCP, FCP, INP and TTFB are milliseconds, CLS is an
+     unitless shift score, and no numeric axis can hold both. So the tiles do
+     not give them one. Each tile normalises its metric against its *own*
+     good/poor boundaries, which pins every threshold to the same x in every
+     tile — good ends at 40%, poor begins at 70%. The axis is semantic rather
+     than numeric: "how far into unacceptable is this, and how wide is the
+     spread" reads straight across all five, while every printed figure stays
+     in its own unit. That is the one thing the table could not show, since a
+     table cell can carry a value and a verdict but not a distribution.
+
+     Colour is never the only carrier of the verdict: each tile pairs its
+     colour with a shaped icon and the rating spelled out, following Strato's
+     status vocabulary (circle+check ideal, triangle+exclamation warning,
+     diamond+X critical). Strip the colour and the tile still reads. */
+  .metric-grid { display: grid; gap: var(--dt-space-16);
+    grid-template-columns: repeat(auto-fit, minmax(208px, 1fr)); }
+  .metric-tile { background: var(--dt-bg-container-subtle);
+    border: 1px solid var(--dt-border-default); border-radius: var(--dt-radius);
+    padding: var(--dt-space-16); }
+  /* One accent per tile, set from the rating and consumed by the value, the
+     status chip and the p75 marker, so the three can never disagree. */
+  .metric-tile[data-rating="good"]              { --mt-accent: var(--good); }
+  .metric-tile[data-rating="needs-improvement"] { --mt-accent: var(--warning); }
+  .metric-tile[data-rating="poor"]              { --mt-accent: var(--critical); }
+  .metric-tile[data-rating="none"]              { --mt-accent: var(--text-subdued); }
+
+  .mt-head { display: flex; align-items: baseline; justify-content: space-between;
+    gap: var(--dt-space-8); }
+  .mt-abbr { font-weight: 700; font-size: var(--wf-text-title); letter-spacing: .02em; }
+  .mt-name { color: var(--text-subdued); font-size: var(--wf-text-small); margin-top: 2px; }
+  .mt-status { display: inline-flex; align-items: center; gap: 5px; flex: none;
+    font-size: var(--wf-text-micro); font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    color: var(--mt-accent); background: color-mix(in srgb, var(--mt-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mt-accent) 45%, transparent); }
+  .mt-status svg { flex: none; display: block; }
+
+  .mt-value { margin-top: var(--dt-space-16); font-weight: 700; font-size: 30px; line-height: 1;
+    color: var(--mt-accent); font-variant-numeric: tabular-nums; }
+  .mt-value-tag { font-size: var(--wf-text-small); font-weight: 600; color: var(--text-subdued);
+    margin-left: 7px; letter-spacing: .04em; }
+
+  /* The scale. The track carries the three threshold zones; markers sit in the
+     same positioning context but outside the track's `overflow: hidden`, so a
+     marker at 0% or 100% is not clipped in half. */
+  .mt-scale { position: relative; margin-top: 14px; height: 22px; }
+  .mt-track { display: flex; height: 8px; border-radius: 4px; overflow: hidden; }
+  /* A 2px gap of the tile surface separates adjacent fills, so the boundary
+     between two zones is a real edge rather than two mixed colours meeting.
+     border-box keeps the percentage widths honest once the border is added —
+     without it each zone would grow by its border and the three would overflow
+     the track, pushing the poor zone off the end. */
+  .mt-zone { height: 100%; box-sizing: border-box; }
+  .mt-zone + .mt-zone { border-left: 2px solid var(--dt-bg-container-subtle); }
+  /* Zone fills stay quieter than the markers — they are a reference backdrop,
+     not data — but each is mixed only part-way toward the page base so the
+     three remain tellable apart at 8px tall, which a lighter mix did not. */
+  .mt-zone-good { width: 40%; background: color-mix(in srgb, var(--good) 45%, var(--dt-bg-base)); }
+  .mt-zone-ni   { width: 30%; background: color-mix(in srgb, var(--warning) 45%, var(--dt-bg-base)); }
+  .mt-zone-poor { width: 30%; background: color-mix(in srgb, var(--critical) 45%, var(--dt-bg-base)); }
+  /* 2px surface ring, so a marker landing on a zone boundary or overlapping a
+     neighbouring marker stays legible as its own mark. */
+  .mt-mark { position: absolute; top: 0; width: 2px; height: 8px; border-radius: 1px;
+    background: var(--text-subdued); transform: translateX(-1px);
+    box-shadow: 0 0 0 2px var(--dt-bg-container-subtle); }
+  .mt-mark-p75 { width: 4px; height: 16px; top: -4px; transform: translateX(-2px);
+    background: var(--mt-accent); }
+  .mt-bounds { display: flex; justify-content: space-between; gap: var(--dt-space-8);
+    margin-top: 2px; font-size: var(--wf-text-micro); color: var(--text-subdued); }
+  .mt-tail { display: flex; justify-content: space-between; gap: var(--dt-space-8);
+    margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--dt-border-default);
+    font-size: var(--wf-text-small); color: var(--text-subdued);
+    font-variant-numeric: tabular-nums; }
+  .mt-tail b { color: var(--text-default); font-weight: 600; }
+
+  /* The em dash is the mandated null mark, so it is the one glyph that must
+     stay legible: --text-disabled is 2.25:1 on the panel, --text-subdued is
+     5.90:1. The dash is already distinct from a figure by shape; it does not
+     need to be dimmer than every other label as well. */
+  .agg-table .nil { color: var(--text-subdued); }
+
+  /* Coverage meter — the report's one signature device, and the reason v2
+     exists: it turns "loads" from a numeric column you skim past into a bar
+     you scan down. Neutral ink, not a status hue: prevalence is not good or
+     bad, it is how much of the population a row speaks for. The figure is
+     always printed beside the bar, so the bar never carries the value alone. */
+  .cov { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 190px; }
+  .cov-track {
+    /* Flexible again, but the figure+chip slot beside it is fixed, so every
+       track in a column still resolves to the same length while filling
+       whatever width the column has. */
+    position: relative; flex: 1 1 auto; min-width: 56px; height: 9px;
+    border-radius: 5px; background: var(--dt-bg-base);
+    /* 40%, not 30%: the track outline is the only thing that shows an empty
+       bar exists, and 30% sat at 2.78:1 against the page. 40% clears 3:1. */
+    border: 1px solid color-mix(in srgb, var(--dt-text-secondary) 40%, var(--dt-border-default));
+    overflow: hidden;
+  }
+  .cov-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text-subdued); }
+  .cov-text { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-default); }
+  /* Figure + chip share one fixed-width slot so the chips line up too. */
+  .cov-label { display: flex; align-items: center; gap: 6px; flex: 0 0 190px; }
+  .cov-text .of { color: var(--text-subdued); }
+  .chip {
+    display: inline-block; border: 1px solid var(--border-default); border-radius: 3px;
+    padding: 0 4px; font-size: var(--wf-text-micro); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subdued);
+    background: var(--bg-surface); white-space: nowrap;
+  }
+  .chip.rare { border-color: color-mix(in srgb, var(--dt-text-secondary) 45%, var(--dt-border-default)); }
+
+  .rating { font-weight: 600; }
+  .rating .word { font-size: var(--wf-text-micro); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 6px; }
+
+
+  .empty-note { color: var(--text-subdued); font-size: var(--wf-text-small); font-style: italic; }
+  .skipped-banner {
+    padding: var(--dt-space-8) var(--dt-space-16); margin-bottom: var(--dt-space-16);
+    border-radius: var(--dt-radius); font-size: var(--wf-text-small);
+    color: var(--warning); background: color-mix(in srgb, var(--warning) 8%, var(--dt-bg-base));
+    border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  }
+  .skipped-banner code { font-family: var(--dt-font-mono); }
+
+  /* Findings panel. One row per rule result: a severity chip (reuses .chip,
+     coloured inline per finding since severity is data, not a fixed class),
+     the title, and the evidence sentence — no new hue set, just the three
+     tokens the brief names, already vetted at these same weights by the CWV
+     rating pairs and the skipped-file banner elsewhere in this template.
+
+     A two-column grid, not a flex row. The severity chip sits in a fixed-width
+     left column spanning both text lines, which puts every title on the same x:
+     the reader scans titles down one edge and drops into the evidence only for
+     the ones that matter. Title and evidence are on separate lines because a
+     600-weight title running inline with a subdued sentence stops being
+     scannable — the eye has to work out where the title ended before it can
+     skip the rest, which is the opposite of what a findings list is for. */
+  .finding-row { display: grid; grid-template-columns: 74px minmax(0, 1fr);
+    gap: 3px var(--dt-space-16); padding: 13px 0;
+    border-bottom: 1px solid var(--border-subdued); }
+  .finding-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .finding-chip { grid-row: span 2; align-self: start; justify-self: start; margin-top: 1px; }
+  .finding-title { font-weight: 600; color: var(--text-default); }
+  /* The half-width column sets the measure; the cap here is only a guard for
+     very wide screens. `anywhere` lets the long resource URLs some rules name
+     wrap inside the column instead of forcing it open. */
+  .finding-evidence { color: var(--text-subdued); font-size: var(--wf-text-small);
+    line-height: 1.5; max-width: 88ch; overflow-wrap: anywhere; }
+  /* The findings / analyst-notes pair. The two cards stretch to a common
+     height (grid's default `align-items: stretch`) because they read as one
+     row: two cards of different heights sitting side by side look like a
+     layout accident rather than a pairing. The panels keep their own
+     margin-bottom, so the pair only needs to suppress the double gap. */
+  .panel-pair { display: grid; gap: var(--dt-space-16);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+  .panel-pair .panel { margin-bottom: 0; }
+  .panel-pair { margin-bottom: var(--dt-space-32); }
+
+  /* Analyst notes: plain prose written by a later agent, edited in place.
+     No character cap here — the grid column above already sets the measure, and
+     a cap on top of it is what produced a narrow ribbon of text with dead space
+     beside it. The one guard left is for very wide screens, where half of a
+     2560px viewport would otherwise run to ~160 characters. */
+  .exec-body { font-size: var(--wf-text-body); line-height: 1.6; color: var(--text-default);
+    min-height: 3em; max-width: 88ch; }
+  .exec-body ul { margin: 0; padding-left: 18px; }
+  .exec-body li { margin-bottom: var(--dt-space-8); }
+  .exec-body li:last-child { margin-bottom: 0; }
+  .exec-body p { margin: 0 0 10px; }
+  /* --border-default (#dadbe4 on #f2f2f5) is 1.23:1 — nowhere near the 3:1 a
+     UI-component outline needs. --dt-primary is 5.9:1 on the same panel and
+     is already the link/emphasis role, so an editable region borrowing it
+     reads as "this is interactive," which is the point of the outline. */
+  .exec-body[contenteditable="true"]:focus { outline: 1px dashed var(--dt-primary); outline-offset: 4px; }
+
+</style>
+</head>
+<body>
+<header class="app-head">
+  <div>
+    <p class="app-kind">Page load analysis · {{TF_LABEL}}</p>
+    <h1 class="app-title"><span class="h-app">{{APPLICATION}}</span><span class="h-sep" aria-hidden="true">›</span><span class="h-page">{{PAGE_TITLE}}</span></h1>
+  </div>
+  <div class="app-meta">Generated {{GENERATED_AT}}</div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Report sections">
+  <button class="tab" role="tab" id="t-waterfall" aria-controls="tab-waterfall" aria-selected="true">Waterfall</button>
+  <button class="tab" role="tab" id="t-findings" aria-controls="tab-findings" aria-selected="false" tabindex="-1">Findings &amp; metrics</button>
+  <button class="tab" role="tab" id="t-tour" aria-controls="tab-tour" aria-selected="false" tabindex="-1">Guided tour</button>
+</nav>
+
+<div id="skipped-slot"></div>
+
+<!-- Tab 1: the one sampled load, fully interactive. Slot ids are the FPA
+     renderers' contract (renderControls, renderWaterfall, tooltips, and
+     #page-title / #page-subtitle, which throw if absent). -->
+<section class="tabpanel" id="tab-waterfall" role="tabpanel" aria-labelledby="t-waterfall">
+<section class="panel" id="waterfall-panel">
+  <h2>Resource waterfall</h2>
+  <p class="example-note">Single example load near the page's LCP p75 — not a page-wide measurement. Hover any bar, marker or band for detail.</p>
+  <div id="page-title" class="wf-instance-title"></div>
+  <div id="page-subtitle" class="subtitle"></div>
+  <dl class="report-context wf-context" id="waterfall-context"></dl>
+  <div id="warn-banner-slot"></div>
+  <div id="controls-slot"></div>
+  <div id="waterfall-slot"></div>
+  <div id="longtask-labels-slot"></div>
+  <div id="legend-slot"></div>
+  <div id="lcp-slot"></div>
+</section>
+</section>
+
+<!-- Tab 2: page-wide figures, computed findings and the analyst's notes. -->
+<section class="tabpanel" id="tab-findings" role="tabpanel" aria-labelledby="t-findings" hidden>
+<section class="panel" id="summary-panel">
+  <h2>Executive summary</h2>
+  <div class="exec-body">{{EXEC_SUMMARY}}</div>
+</section>
+<section class="panel" id="experience-panel">
+  <h2>Page experience metrics</h2>
+  <p class="panel-note" id="experience-note"></p>
+  <div id="experience-slot"></div>
+</section>
+<div class="panel-pair">
+  <section class="panel" id="findings-panel">
+    <h2>Findings</h2>
+    <div id="computed-findings"></div>
+  </section>
+  <section class="panel" id="notes-panel">
+    <h2>Analyst notes</h2>
+    <div class="exec-body">{{ANALYST_NOTES}}</div>
+  </section>
+</div>
+<section class="panel" id="lcp-panel">
+  <h2>Largest contentful paint</h2>
+  <p class="panel-note" id="lcp-note"></p>
+  <div id="lcp-parts-slot"></div>
+  <div id="lcp-sample-slot"></div>
+  <div class="table-scroll" id="lcp-elements-slot"></div>
+</section>
+<section class="panel" id="slowest-panel">
+  <h2>Slowest resources</h2>
+  <p class="panel-note" id="slowest-note"></p>
+  <div class="table-scroll" id="slowest-slot"></div>
+</section>
+<section class="panel" id="heaviest-panel">
+  <h2>Heaviest resources</h2>
+  <p class="panel-note" id="heaviest-note"></p>
+  <div class="table-scroll" id="heaviest-slot"></div>
+</section>
+<section class="panel" id="thirdparty-panel">
+  <h2>Third-party domains</h2>
+  <p class="panel-note" id="thirdparty-note"></p>
+  <div class="table-scroll" id="thirdparty-slot"></div>
+</section>
+<section class="panel" id="mainthread-panel">
+  <h2>Long tasks and errors</h2>
+  <p class="panel-note" id="mainthread-note"></p>
+  <div id="longtasks-slot"></div>
+  <div id="errors-slot"></div>
+</section>
+<section class="panel" id="browserdevice-panel">
+  <h2>Browser and device</h2>
+  <p class="panel-note" id="browserdevice-note"></p>
+  <div class="table-scroll" id="browserdevice-slot"></div>
+</section>
+</section>
+
+<!-- Tab 3: the motion tour. #stage is drawn entirely by seek(t), a pure
+     function of time, so any frame can be rendered on its own (and the same
+     page can be captured to MP4 later). -->
+<section class="tabpanel" id="tab-tour" role="tabpanel" aria-labelledby="t-tour" hidden>
+  <div class="tour-frame" id="tour-frame">
+    <div id="stage" aria-hidden="true"></div>
+    <button class="tour-poster" id="tour-poster" aria-label="Play the tour"><span>▶</span></button>
+  </div>
+  <div class="tour-ctrl">
+    <button class="btn" id="tour-play">▶ Play</button>
+    <input type="range" id="tour-scrub" min="0" max="1000" step="1" value="0" aria-label="Tour position">
+    <span class="tour-time" id="tour-time"></span>
+  </div>
+  <ol class="tour-chapters" id="tour-chapters" aria-label="Chapters"></ol>
+  <ol class="sr-only" id="tour-transcript" aria-label="Tour transcript"></ol>
+  <p class="tour-note" id="tour-note"></p>
+</section>
+
+<div id="tooltip" class="tooltip"></div>
+<div id="line-tooltip" class="tooltip"></div>
+<div id="ex-tooltip" class="tooltip"></div>
+<script>
+// build-tour.mjs --check opens the page at #check and reads what this writes.
+if (location.hash === "#check") addEventListener("error", (e) => { const c = document.createElement("pre"); c.id = "tour-error"; c.textContent = e.message; document.body.appendChild(c); });
+const DATA = {{DATA_JSON}};
+const { summary, requests, exceptions, action } = DATA.instance;
+
+// ─── Formatting helpers ──────────────────────────────────────────────
+const formatMs = (ms) => {
+  if (ms >= 1000) return (ms / 1000).toFixed(2) + " s";
+  if (ms < 1) return "< 1ms";
+  return parseFloat(ms.toFixed(1)) + " ms";
+};
+const formatBytes = (b) => {
+  if (b >= 1_000_000) return (b / 1_000_000).toFixed(2) + " MB";
+  if (b >= 1_000) return (b / 1_000).toFixed(1) + " KB";
+  return b + " B";
+};
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ─── Resource type / color resolution ────────────────────────────────
+const STALL_COLOR = "#8B96A5";
+const RESOURCE_COLORS = {
+  document:       { light: "#93C5FD", dark: "#1F6FD1" },
+  navigation:     { light: "#93C5FD", dark: "#1F6FD1" },
+  stylesheet:     { light: "#B07BFF", dark: "#7D4CC7" },
+  script:         { light: "#FFE15A", dark: "#C9A300" },
+  font:           { light: "#42D9E8", dark: "#1399A5" },
+  image:          { light: "#7BE06A", dark: "#43A83A" },
+  fetch:          { light: "#FFB15A", dark: "#D97800" },
+  xmlhttprequest: { light: "#FFB15A", dark: "#D97800" },
+  xhr:            { light: "#FFB15A", dark: "#D97800" },
+  beacon:         { light: "#FF75C8", dark: "#C44291" },
+  media:          { light: "#B8BDC6", dark: "#7A818C" },
+  other:          { light: "#B8BDC6", dark: "#7A818C" },
+};
+const EXT_TYPE_MAP = {
+  js: "script", mjs: "script", cjs: "script",
+  css: "stylesheet",
+  html: "document", htm: "document",
+  png: "image", jpg: "image", jpeg: "image", gif: "image",
+  webp: "image", avif: "image", svg: "image", ico: "image",
+  woff: "font", woff2: "font", ttf: "font", otf: "font",
+  mp4: "media", webm: "media", mp3: "media",
+  json: "fetch", xml: "fetch",
+};
+const typeFromExtension = (path) => {
+  if (!path) return null;
+  const clean = path.split("?")[0];
+  const segs = clean.split(".");
+  for (let i = segs.length - 1; i >= 1 && i >= segs.length - 3; i--) {
+    const mapped = EXT_TYPE_MAP[segs[i].toLowerCase()];
+    if (mapped) return mapped;
+  }
+  const tail = (clean.split("/").pop() || "").match(/([a-z0-9]+)$/i);
+  if (tail) return EXT_TYPE_MAP[tail[1].toLowerCase()] || null;
+  return null;
+};
+const resolveType = (req) => {
+  const fromExt = typeFromExtension(req.urlPath) || typeFromExtension(req.urlFull || "");
+  if (fromExt) return fromExt;
+  const raw = req.performanceInitiatorType;
+  return raw ? raw.toLowerCase() : "other";
+};
+// The palette's `light` values are bright-on-dark tints, which is exactly what
+// this canvas is again. Both phases are used as authored: `dark` (the saturated
+// hue that identifies the type) runs 3.07–7.17:1 against #19192c and `light`
+// runs 5.85–13.29:1, so both clear WCAG 1.4.11's 3:1. The light-canvas
+// color-mix workaround is gone — it measured 1.41–1.96:1 here, worse than
+// either authored phase.
+const resourceColors = (req) => RESOURCE_COLORS[resolveType(req)] || RESOURCE_COLORS.other;
+const RESOURCE_LABELS = {
+  document: "Doc", navigation: "Nav", script: "JS", stylesheet: "CSS",
+  image: "Img", fetch: "XHR", xmlhttprequest: "XHR", xhr: "XHR",
+  font: "Font", media: "Media", beacon: "Beacon",
+};
+const resourceLabel = (req) => {
+  const t = resolveType(req);
+  return RESOURCE_LABELS[t] || (t.slice(0, 4) || "Other");
+};
+// transferSize 0 means either a cache hit or a cross-origin response without
+// Timing-Allow-Origin, which zeroes the sizes too. A cache hit still exposes its
+// body size; a restricted response does not — that is what tells them apart.
+// "cache" | "restricted" | "network"
+const transferKind = (r) => {
+  if (r.incompleteReason === "local_cache" || (r.deliveryType || "").toLowerCase() === "cache") return "cache";
+  if (r.transferSize === 0) return r.decodedBodySize > 0 ? "cache" : "restricted";
+  if (r.incompleteReason === "cache_or_cors") return "restricted";
+  return "network";
+};
+const isCacheLike = (r) => transferKind(r) !== "network";
+// Reasons that make a request's timings untrustworthy, as the warning says it.
+// cache_or_cors / local_cache are not here: those are covered by transferKind.
+const TIMING_WARNINGS = {
+  invalid_timings: "Invalid timings",
+  late_aborted: "Aborted late — timings incomplete",
+  page_dismissal: "Page left before the request finished",
+};
+const timingWarning = (r) => (r.incompleteReason && TIMING_WARNINGS[r.incompleteReason]) || null;
+
+// ─── Phase markers ────────────────────────────────────────────────────
+const ttfbPositionMs = summary.ttfbMs ?? null;
+// Two values per marker, because the colour has two jobs with opposite
+// requirements. `color` is the identity hue: it paints the vertical line and
+// the legend swatch, so it has to hold up as a mark against the dark panel.
+// `chip` is the same hue lifted toward white, so the label sitting on it can
+// be dark ink. The pair keeps the chip visibly "the colour of its line" while
+// letting each value be correct for what it does.
+//
+// The four hues were validated as a categorical set in chronological order
+// (the order they appear along the timeline, which is what a reader compares):
+// all four inside the dark-mode lightness band, all above the chroma floor,
+// normal-vision separation 16.9, worst CVD-adjacent pair 7.2. That last figure
+// sits in the band that is only acceptable with a secondary encoding — which
+// this has, since every chip is direct-labelled with its metric name and never
+// relies on hue to say which milestone it is.
+//
+// The previous palette (#1D4ED8, #0E7490, #047857, #B45309) was inherited from
+// v1's light canvas and measured 2.3–3.1 against this panel, which is why the
+// markers were hard to see: they were dark colours on a dark surface.
+const PHASE_TINT = 60; // % of the hue in the chip mix; the rest is white
+const phaseChip = (c) => `color-mix(in srgb, ${c} ${PHASE_TINT}%, white)`;
+const buildPhaseMarkers = () => ([
+  { key: "ttfb", label: "TTFB", color: "#358F66", valueMs: ttfbPositionMs },
+  { key: "fp",   label: "FP",   color: "#B87C25", valueMs: summary.fpMs },
+  { key: "fcp",  label: "FCP",  color: "#3F6FBF", valueMs: summary.fcpMs },
+  { key: "lcp",  label: "LCP",  color: "#AF5285", valueMs: summary.lcpMs },
+]).filter((m) => m.valueMs !== null && m.valueMs > 0);
+
+const MERGE_THRESHOLD_PCT = 0.025;
+const groupPhaseMarkers = (markers, maxMs) => {
+  const sorted = [...markers].sort((a, b) => a.valueMs - b.valueMs);
+  const threshold = maxMs * MERGE_THRESHOLD_PCT;
+  const groups = [];
+  for (const m of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && m.valueMs - last.valueMs < threshold) {
+      last.markers.push(m);
+    } else {
+      groups.push({ valueMs: m.valueMs, color: m.color, markers: [m] });
+    }
+  }
+  return groups;
+};
+
+const buildTicks = (maxMs) => {
+  const targets = [100, 200, 250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 5000, 7500, 10000, 15000, 20000, 30000];
+  const step = targets.find((t) => maxMs / t <= 10) ?? Math.ceil(maxMs / 8 / 500) * 500;
+  const ticks = [];
+  for (let t = step; t < maxMs; t += step) ticks.push(t);
+  return ticks;
+};
+
+const lcpMatchesRequest = (lcpUrl, req) => {
+  if (!lcpUrl) return false;
+  if (req.urlFull && req.urlFull === lcpUrl) return true;
+  if (req.urlPath && req.urlPath.length > 3 && lcpUrl.includes(req.urlPath)) return true;
+  return false;
+};
+
+const buildWaterfallItems = (reqs, mode) => {
+  if (mode === "chronological") {
+    return reqs.map((req, i) => ({ kind: "row", req, origIdx: i, visualRowIdx: i }));
+  }
+  const sections = [
+    { label: "Documents",   entries: [] },
+    { label: "XHR / Fetch", entries: [] },
+    { label: "Resources",   entries: [] },
+  ];
+  reqs.forEach((req, origIdx) => {
+    const t = resolveType(req);
+    if (t === "navigation" || t === "document") sections[0].entries.push({ req, origIdx });
+    else if (t === "fetch" || t === "xmlhttprequest" || t === "xhr") sections[1].entries.push({ req, origIdx });
+    else sections[2].entries.push({ req, origIdx });
+  });
+  const items = [];
+  let visualRowIdx = 0;
+  for (const { label, entries } of sections) {
+    if (entries.length === 0) continue;
+    // visualRowIdx is a running counter across sections, assigned in order
+    // below, so it's monotonically increasing within a section: if the
+    // section's first row is already past the print clip cutoff (see
+    // wf-row-print-clip below), every row in it is too, and the header
+    // above them would otherwise print as an orphan with no rows under it.
+    items.push({ kind: "header", label, allRowsClipped: visualRowIdx >= 20 });
+    for (const { req, origIdx } of entries) items.push({ kind: "row", req, origIdx, visualRowIdx: visualRowIdx++ });
+  }
+  return items;
+};
+
+// ─── Layout constants ──────────────────────────────────────────────────
+const LABEL_WIDTH = 300, TYPE_WIDTH = 40, DUR_WIDTH = 80, ROW_H = 26, BAR_INSET = 4;
+const LABEL_ROW_0 = 4, PILL_HEIGHT = 16, TICK_BOTTOM = 6;
+const LEFT_OFFSET = LABEL_WIDTH + TYPE_WIDTH + DUR_WIDTH;
+
+const el = (tag, cls, html) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+};
+
+// ─── Static page header ────────────────────────────────────────────────
+// The action's name, not summary.pageTitle: on an SPA the page summary is
+// written under the visit's last view, so its title can be another page's.
+document.getElementById("page-title").textContent = (action && action.name) || summary.pageUrl || "Page Waterfall";
+// The URL alone; everything else about this one load is in the panel's own
+// context grid below it (see renderWaterfallContext).
+document.getElementById("page-subtitle").textContent = summary.pageUrl || "";
+
+const navRequest = requests.find((r) => r.performanceInitiatorType === "navigation" || resolveType(r) === "navigation" || resolveType(r) === "document");
+if (navRequest && timingWarning(navRequest)) {
+  document.getElementById("warn-banner-slot").appendChild(el("div", "warn-banner", escHtml(timingWarning(navRequest))));
+}
+
+// ─── Metrics panel (static) ─────────────────────────────────────────────
+const msRating = (ms, [good, ni]) => ms <= good ? "good" : ms <= ni ? "needs-improvement" : "poor";
+const RATING_COLORS = { good: "var(--good)", "needs-improvement": "var(--warning)", poor: "var(--critical)", none: "var(--text-default)" };
+
+
+// ─── Tooltip helpers ──────────────────────────────────────────────────
+const ttEl = document.getElementById("tooltip");
+const lineTtEl = document.getElementById("line-tooltip");
+const exTtEl = document.getElementById("ex-tooltip");
+
+function positionTooltip(node, x, y) {
+  node.style.display = "block";
+  // Measure off-screen-safe first
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rect = node.getBoundingClientRect();
+  const width = rect.width, height = rect.height;
+  node.style.left = (x >= vw / 2 ? x - width - 12 : x + 12) + "px";
+  node.style.top  = (y >= vh / 2 ? y - height - 8 : y + 8) + "px";
+}
+function hideTooltip(node) { node.style.display = "none"; node.style.left = "-9999px"; node.style.top = "-9999px"; }
+
+function buildResourceTooltipHtml(req, relativeStartMs) {
+  const { light: lightColor, dark: color } = resourceColors(req);
+  const isNavDoc = resolveType(req) === "navigation" || resolveType(req) === "document";
+  const fetchStart = req.fetchStartNs ?? 0;
+
+  const stallEndNs = (() => {
+    if (req.domainLookupStartNs != null && req.domainLookupStartNs > fetchStart) return req.domainLookupStartNs;
+    if (req.connectStartNs != null && req.connectStartNs > fetchStart) return req.connectStartNs;
+    return req.requestStartNs ?? fetchStart;
+  })();
+  const trueStallMs = (stallEndNs - fetchStart) > 500 ? (stallEndNs - fetchStart) / 1e6 : null;
+
+  const workerMs = req.workerStartNs != null && req.workerStartNs > 0 && req.fetchStartNs != null
+    ? (req.fetchStartNs - req.workerStartNs) / 1e6 : null;
+  const redirectMs = req.redirectStartNs != null && req.redirectEndNs != null && req.redirectEndNs > req.redirectStartNs
+    ? (req.redirectEndNs - req.redirectStartNs) / 1e6 : null;
+  const dnsMs = req.domainLookupStartNs != null && req.domainLookupEndNs != null
+    ? (req.domainLookupEndNs - req.domainLookupStartNs) / 1e6 : null;
+  const hasSsl = req.secureConnectionStartNs != null && req.secureConnectionStartNs > 0;
+  const tcpMs = req.connectStartNs != null && req.connectEndNs != null
+    ? (hasSsl && req.secureConnectionStartNs != null ? (req.secureConnectionStartNs - req.connectStartNs) : (req.connectEndNs - req.connectStartNs)) / 1e6
+    : null;
+  const sslMs = hasSsl && req.connectEndNs != null && req.secureConnectionStartNs != null
+    ? (req.connectEndNs - req.secureConnectionStartNs) / 1e6 : null;
+  const requestMs = req.requestStartNs != null && req.responseStartNs != null
+    ? (req.responseStartNs - req.requestStartNs) / 1e6 : null;
+  const responseMs = req.responseStartNs != null && req.responseEndNs != null
+    ? (req.responseEndNs - req.responseStartNs) / 1e6 : null;
+
+  const navBlockingMs = isNavDoc && req.connectEndNs != null && req.requestStartNs != null
+    ? Math.max(0, (req.requestStartNs - req.connectEndNs) / 1e6) : null;
+  const navAppCacheMs = isNavDoc && req.domainLookupStartNs != null && req.fetchStartNs != null
+    ? Math.max(0, (req.domainLookupStartNs - req.fetchStartNs) / 1e6) : null;
+  const navProcessMs = isNavDoc && req.domCompleteNs != null && req.responseEndNs != null
+    ? Math.max(0, (req.domCompleteNs - req.responseEndNs) / 1e6) : null;
+  const navOnDclMs = isNavDoc && req.domContentLoadedEventEndNs != null && req.domContentLoadedEventStartNs != null
+    ? Math.max(0, (req.domContentLoadedEventEndNs - req.domContentLoadedEventStartNs) / 1e6) : null;
+  const navOnLoadMs = isNavDoc && req.loadEventEndNs != null && req.loadEventStartNs != null
+    ? Math.max(0, (req.loadEventEndNs - req.loadEventStartNs) / 1e6) : null;
+
+  const isCompressed = req.encodedBodySize != null && req.decodedBodySize != null && req.decodedBodySize > req.encodedBodySize + 100;
+  const cached = isCacheLike(req);
+
+  const sectionHd = (label) => `<tr class="tt-sec-hd"><td colspan="3">${escHtml(label)}</td></tr>`;
+  const row = (label, value, swatch) => {
+    if (value == null) return "";
+    return `<tr class="tt-row"><td class="tt-swatch-cell">${swatch ? `<div class="tt-swatch" style="background:${swatch}"></div>` : ""}</td><td class="k">${escHtml(label)}</td><td class="v">${escHtml(value)}</td></tr>`;
+  };
+
+  let html = `<div class="tt-header">
+    <div class="tt-badge-row">
+      <span class="tt-badge" style="color:${color};background:${color}22;border:1px solid ${color}66">${escHtml(resourceLabel(req))}</span>
+      <span class="tt-title">${escHtml(req.urlPath || "/")}</span>
+    </div>
+    <table class="tt-meta-table"><tbody>`;
+  if (req.urlDomain) html += `<tr><td class="k">Domain</td><td class="v">${escHtml(req.urlDomain)}</td></tr>`;
+  if (req.httpMethod) html += `<tr><td class="k">Method</td><td class="v">${escHtml(req.httpMethod)}</td></tr>`;
+  if (req.protocol) html += `<tr><td class="k">Protocol</td><td class="v">${escHtml(req.protocol)}</td></tr>`;
+  if (req.httpStatusCode != null) html += `<tr><td class="k">Status</td><td class="v" style="color:${req.hasFailed ? "var(--critical)" : ""}">${req.httpStatusCode}</td></tr>`;
+  if (req.urlProvider) html += `<tr><td class="k">Provider</td><td class="v">${escHtml(req.urlProvider)}</td></tr>`;
+  html += `</tbody></table>`;
+  if (req.hasCspViolation) html += `<div class="tt-csp-badge">CSP VIOLATION</div>`;
+  html += `</div>`;
+
+  html += `<table class="tt-table"><tbody>`;
+  html += sectionHd("Timing");
+  html += row("Load time", formatMs(req.durationMs));
+  html += row("Started at", formatMs(relativeStartMs));
+  if (req.renderBlockingStatus === "blocking") html += row("Render blocking", "yes");
+
+  if (isNavDoc && req.hasW3cTimings && req.requestStartNs !== null) {
+    html += `<tr><td colspan="3" style="padding-top:2px"></td></tr>`;
+    html += sectionHd("Phases");
+    if (navBlockingMs != null) html += row("Blocking", formatMs(navBlockingMs), STALL_COLOR);
+    if (navAppCacheMs != null) html += row("Application cache", formatMs(navAppCacheMs), "#9CA3AF");
+    if (dnsMs != null) html += row("DNS lookup", formatMs(dnsMs), "#06B6D4");
+    if (tcpMs != null) html += row("TCP connect", formatMs(tcpMs), "#F59E0B");
+    if (sslMs != null) html += row("TLS", formatMs(sslMs), "#8B5CF6");
+    if (requestMs != null) html += row("Request", formatMs(requestMs), lightColor);
+    if (responseMs != null) html += row("Response", formatMs(responseMs), color);
+    if (navProcessMs != null) html += row("Processing", formatMs(navProcessMs), "#7C3AED");
+    if (navOnDclMs != null) html += row("onDCL", formatMs(navOnDclMs), "#7C3AED");
+    if (navOnLoadMs != null) html += row("onLoad", formatMs(navOnLoadMs), "#34D399");
+  }
+
+  if (!isNavDoc && req.hasW3cTimings && req.requestStartNs !== null) {
+    html += `<tr><td colspan="3" style="padding-top:2px"></td></tr>`;
+    html += sectionHd("Phases");
+    if (workerMs != null && workerMs > 0) html += row("Service worker", formatMs(workerMs), "#7C3AED");
+    if (redirectMs != null && redirectMs > 0) html += row("Redirect", formatMs(redirectMs), "#9CA3AF");
+    if (trueStallMs != null && trueStallMs > 0) html += row("Stalled", formatMs(trueStallMs), STALL_COLOR);
+    if (dnsMs != null && dnsMs > 0) html += row("DNS", formatMs(dnsMs), "#06B6D4");
+    if (tcpMs != null && tcpMs > 0) html += row("TCP", formatMs(tcpMs), "#F59E0B");
+    if (sslMs != null && sslMs > 0) html += row("TLS", formatMs(sslMs), "#8B5CF6");
+    if (requestMs != null && requestMs > 0) html += row("Request", formatMs(requestMs), lightColor);
+    if (responseMs != null && responseMs > 0) html += row("Response", formatMs(responseMs), color);
+  }
+
+  if (isNavDoc && (!req.hasW3cTimings || req.requestStartNs === null) && summary.ttfbMs != null) {
+    html += `<tr><td colspan="3" style="padding-top:2px"></td></tr>`;
+    html += sectionHd("Phases");
+    if (summary.ttfbDnsMs != null && summary.ttfbDnsMs > 0) html += row("DNS", formatMs(summary.ttfbDnsMs), "#06B6D4");
+    if (summary.ttfbConnectionMs != null && summary.ttfbConnectionMs > 0) html += row("TCP/TLS", formatMs(summary.ttfbConnectionMs), "#F59E0B");
+    if (summary.ttfbCacheMs != null && summary.ttfbCacheMs > 0) html += row("Cache", formatMs(summary.ttfbCacheMs), "#9CA3AF");
+    if (summary.ttfbRequestMs != null && summary.ttfbRequestMs > 0) html += row("Request", formatMs(summary.ttfbRequestMs), lightColor);
+    if (summary.ttfbWaitingMs != null && summary.ttfbWaitingMs > 0) html += row("Waiting", formatMs(summary.ttfbWaitingMs), lightColor);
+    const downloadMs = req.durationMs - summary.ttfbMs;
+    if (downloadMs > 0) html += row("Response", formatMs(downloadMs), color);
+  }
+
+  html += `<tr><td colspan="3" style="padding-top:2px"></td></tr>`;
+  html += sectionHd("Transfer");
+  const kind = transferKind(req);
+  const cachedText = kind === "restricted" ? "unknown — cross-origin, sizes hidden"
+    : kind === "cache" ? (req.incompleteReason === "local_cache" ? "local cache" : "yes") : "no";
+  const cachedColor = kind === "restricted" ? "var(--text-disabled)" : cached ? "var(--good)" : "var(--critical)";
+  html += `<tr class="tt-row"><td class="tt-swatch-cell"></td><td class="k">Cached</td><td class="v" style="color:${cachedColor}">${escHtml(cachedText)}</td></tr>`;
+  if (isCompressed && req.encodedBodySize != null && req.decodedBodySize != null) {
+    html += row("Compression", `${Math.round((1 - req.encodedBodySize / req.decodedBodySize) * 100)}%`);
+  }
+  if (req.transferSize != null) html += row("Transfer", formatBytes(req.transferSize));
+  if (req.encodedBodySize != null) html += row("Encoded", formatBytes(req.encodedBodySize));
+  if (req.decodedBodySize != null) html += row("Decoded", formatBytes(req.decodedBodySize));
+  html += `</tbody></table>`;
+  return html;
+}
+
+function attachBarHover(barNode, req, relativeStartMs) {
+  barNode.addEventListener("mouseenter", (e) => {
+    hideTooltip(lineTtEl); hideTooltip(exTtEl);
+    ttEl.innerHTML = buildResourceTooltipHtml(req, relativeStartMs);
+    positionTooltip(ttEl, e.clientX, e.clientY);
+  });
+  barNode.addEventListener("mousemove", (e) => positionTooltip(ttEl, e.clientX, e.clientY));
+  barNode.addEventListener("mouseleave", () => hideTooltip(ttEl));
+}
+
+function attachLineHover(node, group) {
+  node.addEventListener("mouseenter", (e) => {
+    e.stopPropagation();
+    hideTooltip(ttEl);
+    lineTtEl.innerHTML = group.markers.map((m) =>
+      `<div class="tt-marker-row"><div class="tt-marker-line" style="background:${m.color}"></div><span class="tt-marker-label">${escHtml(m.label)}</span><span class="tt-marker-value">${formatMs(m.valueMs)}</span></div>`
+    ).join("");
+    positionTooltip(lineTtEl, e.clientX, e.clientY);
+  });
+  node.addEventListener("mousemove", (e) => { e.stopPropagation(); positionTooltip(lineTtEl, e.clientX, e.clientY); });
+  node.addEventListener("mouseleave", () => hideTooltip(lineTtEl));
+}
+
+function attachExceptionHover(node, displayName) {
+  node.addEventListener("mouseenter", (e) => {
+    hideTooltip(lineTtEl); hideTooltip(ttEl);
+    exTtEl.innerHTML = `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+      <svg width="12" height="12" viewBox="0 0 12 12" style="flex-shrink:0">
+        <circle cx="6" cy="6" r="5.5" style="fill:color-mix(in srgb, var(--dt-critical) 80%, black);stroke:var(--dt-critical)" stroke-width="1"/>
+        <line x1="3.5" y1="3.5" x2="8.5" y2="8.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="8.5" y1="3.5" x2="3.5" y2="8.5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span style="color:var(--critical);font-weight:700;font-size:var(--wf-text-small)">Exception</span>
+    </div>
+    <div style="color:var(--text-default);word-break:break-word;font-size:11px">${escHtml(displayName)}</div>`;
+    positionTooltip(exTtEl, e.clientX, e.clientY);
+  });
+  node.addEventListener("mousemove", (e) => positionTooltip(exTtEl, e.clientX, e.clientY));
+  node.addEventListener("mouseleave", () => hideTooltip(exTtEl));
+}
+
+document.addEventListener("mouseleave", () => { hideTooltip(ttEl); hideTooltip(lineTtEl); hideTooltip(exTtEl); });
+
+// ─── Interactive state ──────────────────────────────────────────────────
+const state = {
+  groupBy: "chronological",   // "chronological" | "type"
+  showLongTasks: true,
+  showExceptions: true,
+  hiddenMetrics: new Set(),
+};
+
+let stickyPillsData = null; // { phaseGroups, maxMs, timelineLeft, timelineWidth }
+
+function renderControls() {
+  const slot = document.getElementById("controls-slot");
+  slot.innerHTML = "";
+  const row = el("div", "controls-row");
+
+  // Order
+  const orderGroup = el("div", "control-group");
+  orderGroup.appendChild(el("span", "subdued small", "Order"));
+  const orderBtns = el("div", "control-buttons");
+  const chronoBtn = el("button", "btn" + (state.groupBy === "chronological" ? " active" : ""), "Chronological");
+  chronoBtn.onclick = () => { state.groupBy = "chronological"; renderAll(); };
+  const typeBtn = el("button", "btn" + (state.groupBy === "type" ? " active" : ""), "Group by Type");
+  typeBtn.onclick = () => { state.groupBy = "type"; renderAll(); };
+  orderBtns.appendChild(chronoBtn); orderBtns.appendChild(typeBtn);
+  orderGroup.appendChild(orderBtns);
+  row.appendChild(orderGroup);
+
+  const allMarkers = buildPhaseMarkers();
+  if (allMarkers.length > 0 || (summary.longTaskOccurrences || []).length > 0 || exceptions.length > 0) {
+    row.appendChild(el("div", "control-sep"));
+    const overlayGroup = el("div", "control-group");
+    overlayGroup.appendChild(el("span", "subdued small", "Overlays"));
+    const overlayBtns = el("div", "control-buttons");
+    if ((summary.longTaskOccurrences || []).length > 0) {
+      const ltBtn = el("button", "btn" + (state.showLongTasks ? " active" : ""), "Long Tasks");
+      ltBtn.onclick = () => { state.showLongTasks = !state.showLongTasks; renderAll(); };
+      overlayBtns.appendChild(ltBtn);
+    }
+    if (exceptions.length > 0) {
+      const exBtn = el("button", "btn" + (state.showExceptions ? " active" : ""), "JS Errors");
+      exBtn.onclick = () => { state.showExceptions = !state.showExceptions; renderAll(); };
+      overlayBtns.appendChild(exBtn);
+    }
+    for (const m of allMarkers) {
+      const active = !state.hiddenMetrics.has(m.key);
+      const mBtn = el("button", "btn" + (active ? " active" : ""), m.label);
+      mBtn.onclick = () => {
+        if (state.hiddenMetrics.has(m.key)) state.hiddenMetrics.delete(m.key); else state.hiddenMetrics.add(m.key);
+        renderAll();
+      };
+      overlayBtns.appendChild(mBtn);
+    }
+    overlayGroup.appendChild(overlayBtns);
+    row.appendChild(overlayGroup);
+  }
+
+  slot.appendChild(row);
+}
+
+function renderWaterfall() {
+  const slot = document.getElementById("waterfall-slot");
+  slot.innerHTML = "";
+  const ltLabelSlot = document.getElementById("longtask-labels-slot");
+  ltLabelSlot.innerHTML = "";
+  const legendSlot = document.getElementById("legend-slot");
+  legendSlot.innerHTML = "";
+  const lcpSlot = document.getElementById("lcp-slot");
+  lcpSlot.innerHTML = "";
+
+  const resourceOriginMs = navRequest?.startAbsoluteMs ?? summary.performanceTimeOriginMs;
+
+  // Action end goes into the same maxMs the resource bars scale against, so the
+  // axis always covers the full user action even if the last resource finishes
+  // earlier. The action is no longer drawn as its own row — the navigation
+  // request's Processing segment already shows the same end-to-end span.
+  const hasAction = action && action.durationMs != null && action.startAbsoluteMs != null;
+  const actionEndRelMs = hasAction
+    ? (action.endAbsoluteMs ?? action.startAbsoluteMs + action.durationMs) - resourceOriginMs
+    : 0;
+
+  // Phase markers count toward the axis too: an LCP that lands after the last
+  // request and the action end would otherwise be filtered out below, silently.
+  const maxMs = Math.max(
+    ...requests.map((r) => r.endAbsoluteMs - resourceOriginMs),
+    ...buildPhaseMarkers().map((m) => m.valueMs),
+    actionEndRelMs,
+    500
+  ) * 1.02;
+
+  const toPct = (ms) => (ms / maxMs) * 100;
+
+  const allMarkers = buildPhaseMarkers().filter((m) => m.valueMs <= maxMs);
+  const visibleMarkers = allMarkers.filter((m) => !state.hiddenMetrics.has(m.key));
+  const phaseGroups = groupPhaseMarkers(visibleMarkers, maxMs);
+  const ticks = buildTicks(maxMs);
+
+  const visibleExceptions = exceptions
+    .map((e) => ({ ...e, relativeMs: e.startAbsoluteMs - resourceOriginMs }))
+    .filter((e) => e.relativeMs >= 0 && e.relativeMs <= maxMs);
+
+  const lcpUrl = summary.lcpElementUrl ?? null;
+  const waterfallItems = buildWaterfallItems(requests, state.groupBy);
+
+  const wf = el("div", "waterfall");
+
+  // Header
+  const header = el("div", "wf-header");
+  header.appendChild(el("div", "col-label", `<span class="subdued small">Resource</span>`));
+  header.appendChild(el("div", "col-type", `<span class="subdued small">Type</span>`));
+  header.appendChild(el("div", "col-dur", `<span class="subdued small">Duration</span>`));
+  const colTimeline = el("div", "col-timeline-hd");
+  for (const group of phaseGroups) {
+    const pill = el("div", "pill");
+    pill.style.left = toPct(group.valueMs) + "%";
+    pill.style.top = LABEL_ROW_0 + "px";
+    pill.innerHTML = group.markers.map((m) =>
+      `<span class="pm-chip" style="background:${phaseChip(m.color)}">${escHtml(m.label)}</span>`
+    ).join("");
+    attachLineHover(pill, group);
+    colTimeline.appendChild(pill);
+  }
+  const zeroLabel = el("div", "tick-label", "0 ms");
+  zeroLabel.style.left = "1px";
+  colTimeline.appendChild(zeroLabel);
+  for (const t of ticks) {
+    const lbl = el("div", "tick-label", formatMs(t));
+    lbl.style.left = toPct(t) + "%";
+    colTimeline.appendChild(lbl);
+  }
+  header.appendChild(colTimeline);
+  wf.appendChild(header);
+
+  const body = el("div", "wf-body");
+
+  const gridOverlay = el("div", "wf-overlay");
+  gridOverlay.style.left = LEFT_OFFSET + "px";
+  gridOverlay.style.top = "0";
+  gridOverlay.style.pointerEvents = "none";
+  const origin = el("div", "origin-line"); origin.style.left = "0";
+  gridOverlay.appendChild(origin);
+  for (const t of ticks) {
+    const line = el("div", "tick-line");
+    line.style.left = toPct(t) + "%";
+    gridOverlay.appendChild(line);
+  }
+  body.appendChild(gridOverlay);
+
+  const longTasks = (summary.longTaskOccurrences || []).filter((lt) => lt.startMs < maxMs && lt.startMs + lt.durationMs > 0);
+  if (state.showLongTasks && longTasks.length > 0) {
+    const ltOverlay = el("div", "wf-overlay");
+    ltOverlay.style.left = LEFT_OFFSET + "px";
+    ltOverlay.style.top = "64px";
+    ltOverlay.style.pointerEvents = "none";
+    for (const lt of longTasks) {
+      const leftPct = (lt.startMs / maxMs) * 100;
+      const widthPct = Math.min((lt.startMs + lt.durationMs) / maxMs * 100, 100) - leftPct;
+      const block = el("div", "longtask-block");
+      block.style.left = leftPct + "%";
+      block.style.width = widthPct + "%";
+      ltOverlay.appendChild(block);
+    }
+    body.appendChild(ltOverlay);
+  }
+
+  const lineOverlay = el("div", "wf-overlay");
+  lineOverlay.style.left = LEFT_OFFSET + "px";
+  lineOverlay.style.top = "0";
+  lineOverlay.style.zIndex = "9";
+  lineOverlay.style.pointerEvents = "none";
+  for (const group of phaseGroups) {
+    const hit = el("div", "phase-line-hit");
+    hit.style.left = `calc(${toPct(group.valueMs)}% - 4px)`;
+    hit.style.top = (LABEL_ROW_0 + PILL_HEIGHT) + "px";
+    hit.style.pointerEvents = "auto";
+    const pline = el("div", "phase-line");
+    // The line takes the group's own hue instead of the old shared grey, so a
+    // chip and the line it labels are visibly the same marker.
+    pline.style.background = group.color;
+    hit.appendChild(pline);
+    attachLineHover(hit, group);
+    lineOverlay.appendChild(hit);
+  }
+  body.appendChild(lineOverlay);
+
+  if (state.showExceptions && visibleExceptions.length > 0) {
+    const exOverlay = el("div", "wf-overlay");
+    exOverlay.style.left = LEFT_OFFSET + "px";
+    exOverlay.style.top = "0";
+    exOverlay.style.zIndex = "11"; // above .col-timeline-hd (10) so the header X is hoverable
+    exOverlay.style.pointerEvents = "none";
+    for (const ex of visibleExceptions) {
+      const leftPct = (ex.relativeMs / maxMs) * 100;
+      const MARKER_R = 7;
+      const wrap = el("div", "ex-marker");
+      wrap.style.left = leftPct + "%";
+      wrap.style.transform = "translateX(-50%)";
+      wrap.style.width = (MARKER_R * 2) + "px";
+      wrap.style.pointerEvents = "auto";
+      const line = el("div", "ex-line");
+      line.style.left = MARKER_R + "px";
+      line.style.top = (LABEL_ROW_0 + MARKER_R * 2) + "px";
+      wrap.appendChild(line);
+      const svgNs = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNs, "svg");
+      svg.setAttribute("width", MARKER_R * 2);
+      svg.setAttribute("height", MARKER_R * 2);
+      svg.setAttribute("viewBox", `0 0 ${MARKER_R * 2} ${MARKER_R * 2}`);
+      svg.style.position = "absolute";
+      svg.style.top = LABEL_ROW_0 + "px";
+      svg.style.left = "0";
+      const circle = document.createElementNS(svgNs, "circle");
+      circle.setAttribute("cx", MARKER_R); circle.setAttribute("cy", MARKER_R); circle.setAttribute("r", MARKER_R - 0.5);
+      circle.style.fill = "color-mix(in srgb, var(--dt-critical) 80%, black)"; circle.style.stroke = "var(--dt-critical)"; circle.setAttribute("stroke-width", "1");
+      svg.appendChild(circle);
+      for (const [x1, y1, x2, y2] of [[4,4,MARKER_R*2-4,MARKER_R*2-4],[MARKER_R*2-4,4,4,MARKER_R*2-4]]) {
+        const l2 = document.createElementNS(svgNs, "line");
+        l2.setAttribute("x1", x1); l2.setAttribute("y1", y1); l2.setAttribute("x2", x2); l2.setAttribute("y2", y2);
+        l2.setAttribute("stroke", "white"); l2.setAttribute("stroke-width", "1.5"); l2.setAttribute("stroke-linecap", "round");
+        svg.appendChild(l2);
+      }
+      wrap.appendChild(svg);
+      attachExceptionHover(wrap, ex.displayName);
+      exOverlay.appendChild(wrap);
+    }
+    body.appendChild(exOverlay);
+  }
+
+  for (const item of waterfallItems) {
+    if (item.kind === "header") {
+      const secHeader = el("div", `wf-section-header${item.allRowsClipped ? " wf-row-print-clip" : ""}`);
+      secHeader.appendChild(el("div", "lbl", escHtml(item.label)));
+      secHeader.appendChild(el("div", "rule"));
+      body.appendChild(secHeader);
+      continue;
+    }
+
+    const { req, origIdx } = item;
+    const relativeStartMs = req.startAbsoluteMs - resourceOriginMs;
+    const relativeEndMs = req.endAbsoluteMs - resourceOriginMs;
+    const startPct = (relativeStartMs / maxMs) * 100;
+    const widthPct = Math.max((relativeEndMs - relativeStartMs) / maxMs * 100, 0.15);
+    const { light: barLight, dark: color } = resourceColors(req);
+    const isEven = item.visualRowIdx % 2 === 0;
+    const url = req.urlPath || "/";
+    const isLcp = lcpUrl !== null && lcpMatchesRequest(lcpUrl, req);
+    const isErrored = req.hasFailed || req.hasCspViolation;
+    const failedBarColor = "var(--critical)";
+    const barColor = isErrored ? failedBarColor : color;
+    const barLightColor = isErrored ? failedBarColor : barLight;
+    const barLightRing = `inset 0 0 0 1px ${isErrored ? failedBarColor : color}`;
+    const type = resolveType(req);
+
+    // print-clip: rows beyond the first 20 in the order shown (chronological
+    // or grouped-by-type, whichever the viewer had selected) are hidden by
+    // the print stylesheet — see the @media print block below. The waterfall
+    // is supporting evidence, not the report's headline; a full render would
+    // run to several print pages for a busy page load.
+    const printClip = item.visualRowIdx >= 20 ? " wf-row-print-clip" : "";
+    const row = el("div", `wf-row ${isEven ? "even" : "odd"}${isLcp ? " lcp" : ""}${req.hasPending ? " pending" : ""}${printClip}`);
+
+    const labelCell = el("div", "cell-label");
+    labelCell.title = `${req.urlDomain}${url}`;
+    if (timingWarning(req)) {
+      const warnIcon = el("span", "small", "⚠");
+      warnIcon.style.color = "var(--warning)";
+      warnIcon.title = timingWarning(req);
+      labelCell.appendChild(warnIcon);
+    }
+    labelCell.appendChild(el("span", "url" + (isErrored ? " err" : ""), escHtml(url)));
+    row.appendChild(labelCell);
+
+    const typeCell = el("div", "cell-type", escHtml(resourceLabel(req)));
+    // Raw hues run 2.3-3.7:1 as 10px text on this canvas. 55% is the
+    // least-diluted mix toward the ink token at which every type clears 4.5:1.
+    typeCell.style.color = isErrored ? failedBarColor : `color-mix(in srgb, ${color} 55%, var(--dt-text-primary))`;
+    row.appendChild(typeCell);
+
+    const durCell = el("div", `cell-dur${isErrored ? " err" : ""}`, formatMs(req.durationMs));
+    row.appendChild(durCell);
+
+    const timelineCell = el("div", "cell-timeline");
+
+    if (!isErrored && (type === "navigation" || type === "document") && req.responseEndNs != null) {
+      const respEndMs = relativeStartMs + req.responseEndNs / 1e6;
+      const loadStartMs = req.loadEventStartNs != null ? relativeStartMs + req.loadEventStartNs / 1e6 : null;
+      const loadEndMs2 = req.loadEventEndNs != null ? relativeStartMs + req.loadEventEndNs / 1e6 : null;
+      const processingEnd = loadStartMs ?? loadEndMs2;
+      const navPhaseColor1 = "#7C3AED", navPhaseColor2 = "#34D399";
+      if (processingEnd != null && processingEnd - respEndMs >= 1) {
+        const bar = el("div", "bar");
+        bar.style.left = (respEndMs / maxMs * 100) + "%";
+        bar.style.width = ((processingEnd - respEndMs) / maxMs * 100) + "%";
+        bar.style.background = navPhaseColor1;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+      if (loadStartMs != null && loadEndMs2 != null && loadEndMs2 - loadStartMs >= 1) {
+        const bar = el("div", "bar");
+        bar.style.left = (loadStartMs / maxMs * 100) + "%";
+        bar.style.width = ((loadEndMs2 - loadStartMs) / maxMs * 100) + "%";
+        bar.style.background = navPhaseColor2;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+    }
+
+    if (isErrored) {
+      const bar = el("div", "bar");
+      bar.style.left = startPct + "%"; bar.style.width = widthPct + "%"; bar.style.background = barColor;
+      attachBarHover(bar, req, relativeStartMs);
+      timelineCell.appendChild(bar);
+    } else if (!req.hasW3cTimings || req.requestStartNs === null) {
+      const isNav = type === "navigation" || type === "document";
+      if (isNav && summary.ttfbMs != null && summary.ttfbMs > 0 && summary.ttfbMs < req.durationMs) {
+        const ttfbPct = (summary.ttfbMs / maxMs) * 100;
+        const respWPct = ((req.durationMs - summary.ttfbMs) / maxMs) * 100;
+        const bar1 = el("div", "bar");
+        bar1.style.left = startPct + "%"; bar1.style.width = ttfbPct + "%"; bar1.style.background = barLightColor; bar1.style.boxShadow = barLightRing;
+        attachBarHover(bar1, req, relativeStartMs);
+        timelineCell.appendChild(bar1);
+        const bar2 = el("div", "bar");
+        bar2.style.left = (startPct + ttfbPct) + "%"; bar2.style.width = respWPct + "%"; bar2.style.background = barColor;
+        attachBarHover(bar2, req, relativeStartMs);
+        timelineCell.appendChild(bar2);
+      } else {
+        const bar = el("div", "bar");
+        bar.style.left = startPct + "%"; bar.style.width = widthPct + "%"; bar.style.background = barColor;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+    } else {
+      const fetchMs = (req.fetchStartNs ?? 0) / 1e6;
+      const reqMs = req.requestStartNs / 1e6;
+      const respMs = (req.responseStartNs ?? req.requestStartNs) / 1e6;
+      const endMs = req.responseEndNs != null && req.responseEndNs / 1e6 > 0.05 ? req.responseEndNs / 1e6 : req.durationMs;
+      const stallMs = Math.max(0, reqMs - fetchMs);
+      const pct = (ms) => ((relativeStartMs + ms) / maxMs) * 100;
+      const wpct = (ms) => (ms / maxMs) * 100;
+
+      if (stallMs >= 1) {
+        const stallBar = el("div", "bar");
+        stallBar.style.left = pct(fetchMs) + "%"; stallBar.style.width = wpct(stallMs) + "%";
+        stallBar.appendChild(el("div", "stall-tick"));
+        stallBar.appendChild(el("div", "stall-dash"));
+        attachBarHover(stallBar, req, relativeStartMs);
+        timelineCell.appendChild(stallBar);
+      }
+      if (respMs - reqMs >= 1) {
+        const bar = el("div", "bar");
+        bar.style.left = pct(reqMs) + "%"; bar.style.width = wpct(respMs - reqMs) + "%"; bar.style.background = barLightColor; bar.style.boxShadow = barLightRing;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+      if (endMs - respMs >= 1) {
+        const bar = el("div", "bar");
+        bar.style.left = pct(respMs) + "%"; bar.style.width = wpct(endMs - respMs) + "%"; bar.style.background = barColor;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+      if (endMs < 0.05) {
+        const bar = el("div", "bar");
+        bar.style.left = startPct + "%"; bar.style.width = "2px"; bar.style.background = barColor;
+        attachBarHover(bar, req, relativeStartMs);
+        timelineCell.appendChild(bar);
+      }
+    }
+
+    row.appendChild(timelineCell);
+    body.appendChild(row);
+  }
+
+  wf.appendChild(body);
+  document.getElementById("waterfall-slot").appendChild(wf);
+
+  // Drives the print-only "clipped" footnote (@media print, wf-row-print-clip
+  // rows). Silent when everything already fits on one printed page.
+  const totalRowCount = waterfallItems.filter((i) => i.kind === "row").length;
+  document.getElementById("waterfall-panel").classList.toggle("wf-clipped", totalRowCount > 20);
+
+  // Long task duration labels
+  if (longTasks.length > 0) {
+    const ltLabelWrap = el("div");
+    ltLabelWrap.style.position = "relative";
+    ltLabelWrap.style.height = "20px";
+    ltLabelWrap.style.marginTop = "4px";
+    if (state.showLongTasks) {
+      const inner = el("div");
+      inner.style.position = "absolute"; inner.style.left = LEFT_OFFSET + "px"; inner.style.right = "0"; inner.style.top = "0"; inner.style.bottom = "0";
+      let lastCenterPct = -100;
+      for (const lt of longTasks) {
+        const centerPct = Math.min((lt.startMs + lt.durationMs / 2) / maxMs * 100, 100);
+        if (Math.abs(centerPct - lastCenterPct) < 4) continue;
+        const lbl = el("div", "small", formatMs(lt.durationMs));
+        lbl.style.position = "absolute"; lbl.style.left = centerPct + "%"; lbl.style.transform = "translateX(-50%)";
+        lbl.style.color = "color-mix(in srgb, var(--critical) 60%, transparent)"; lbl.style.whiteSpace = "nowrap"; lbl.style.lineHeight = "20px";
+        inner.appendChild(lbl);
+        lastCenterPct = centerPct;
+      }
+      ltLabelWrap.appendChild(inner);
+    }
+    ltLabelSlot.appendChild(ltLabelWrap);
+  }
+
+  // Legend
+  const legend = el("div", "legend");
+  const legendLabels = { document: "Document", script: "Script", stylesheet: "Stylesheet", font: "Font", image: "Image", fetch: "XHR / Fetch", beacon: "Beacon", media: "Media", other: "Other" };
+  for (const [type2, pair] of Object.entries(RESOURCE_COLORS)) {
+    if (["xmlhttprequest", "navigation", "xhr"].includes(type2)) continue;
+    const item = el("div", "legend-item");
+    const sw = el("div", "legend-swatch"); sw.style.background = pair.dark;
+    item.appendChild(sw);
+    item.appendChild(el("span", "subdued small", legendLabels[type2] ?? type2));
+    legend.appendChild(item);
+  }
+  legend.appendChild(el("div", "legend-sep"));
+  for (const m of allMarkers) {
+    const item = el("div", "legend-item");
+    const line = el("div", "legend-line"); line.style.background = m.color;
+    item.appendChild(line);
+    item.appendChild(el("span", "subdued small", `${m.label} ${formatMs(m.valueMs)}`));
+    legend.appendChild(item);
+  }
+  legendSlot.appendChild(legend);
+
+  // LCP resource status
+  const lcpMatched = lcpUrl !== null && requests.some((r) => lcpMatchesRequest(lcpUrl, r));
+  const lcpStatus = el("div", "lcp-status");
+  const bar = el("div"); bar.style.width = "3px"; bar.style.height = "14px"; bar.style.background = "var(--warning)"; bar.style.borderRadius = "1px"; bar.style.flexShrink = "0";
+  lcpStatus.appendChild(bar);
+  lcpStatus.appendChild(el("span", "subdued small", "LCP resource:"));
+  if (lcpUrl) {
+    const statusSpan = el("span", "small", lcpMatched ? "matched" : "not found in waterfall");
+    statusSpan.style.color = lcpMatched ? "var(--warning)" : "var(--text-disabled)";
+    statusSpan.style.fontWeight = "600";
+    lcpStatus.appendChild(statusSpan);
+    lcpStatus.appendChild(el("span", "lcp-url small", lcpUrl));
+  } else {
+    const msg = summary.lcpMs != null
+      ? (summary.lcpElementType ? `no URL — element type is "${summary.lcpElementType}" (likely a text node)` : "lcp.url not reported for this load")
+      : "no LCP recorded for this page instance";
+    const s = el("span", "small", msg);
+    s.style.color = "var(--text-disabled)";
+    lcpStatus.appendChild(s);
+  }
+  lcpSlot.appendChild(lcpStatus);
+
+  // Sticky pills setup
+  stickyPillsData = { phaseGroups, maxMs, wfEl: wf };
+  updateStickyPills();
+}
+
+function updateStickyPills() {
+  const sticky = document.getElementById("sticky-pills");
+  if (!stickyPillsData || !sticky) return;
+  const { phaseGroups, maxMs, wfEl } = stickyPillsData;
+  const rect = wfEl.getBoundingClientRect();
+  const timelineLeft = rect.left + LEFT_OFFSET;
+  const timelineWidth = rect.width - LEFT_OFFSET;
+  const shouldShow = rect.top < 0 && rect.bottom > 0;
+  if (!shouldShow) { sticky.style.display = "none"; return; }
+  sticky.style.display = "block";
+  sticky.innerHTML = "";
+  for (const group of phaseGroups) {
+    const left = timelineLeft + (group.valueMs / maxMs) * timelineWidth;
+    const pill = el("div", "pill");
+    pill.style.left = left + "px";
+    pill.style.top = "0";
+    pill.innerHTML = group.markers.map((m) =>
+      `<span class="pm-chip" style="background:${phaseChip(m.color)}">${escHtml(m.label)}</span>`
+    ).join("");
+    attachLineHover(pill, group);
+    sticky.appendChild(pill);
+  }
+}
+
+// ═══ Aggregate sections ═══════════════════════════════════════════════
+// Everything below is cross-session. The waterfall above is one sampled load;
+// these panels are the page. Formatting goes through the waterfall's own
+// formatMs / formatBytes / escHtml and its msRating / RATING_COLORS pair, so
+// the two halves of the report speak the same language.
+
+const T = DATA.thresholds;
+// A null here means "the tenant did not report this metric", which is not the
+// same statement as zero. Every value in every aggregate section goes through
+// this, so the two can never be confused.
+const NIL = '<span class="nil">—</span>';
+// Escaping is owned here, not by the caller: ratingCell already wraps its
+// formatter in escHtml and fmtPct pre-escapes, so fmt doing it too means every
+// path into innerHTML is escaped exactly once.
+const fmt = (v, f) => (v == null ? NIL : escHtml(f(v)));
+const fmtInt = (v) => fmt(v, (n) => Math.round(n).toLocaleString());
+// Both tails carry the signal and both round away under Math.round: a 0.4%
+// error rate is not 0%, and 76,783 of 76,962 loads is not "100%" — the 179
+// loads without a long task are the difference between "always" and "nearly
+// always". So the ends keep a decimal place and only the middle rounds whole.
+const fmtPct = (v) => {
+  if (v == null) return NIL;
+  const pct = v * 100;
+  if (pct > 0 && pct < 0.1) return "&lt; 0.1%";
+  if (pct < 10 || (pct > 90 && pct < 100)) return parseFloat(pct.toFixed(1)) + "%";
+  return Math.round(pct) + "%";
+};
+const truncate = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+function ratingCell(value, thresholdKey, format) {
+  if (value == null) return NIL;
+  const t = T[thresholdKey];
+  const rating = msRating(value, [t.good, t.poor]);
+  const word = { good: "Good", "needs-improvement": "Needs work", poor: "Poor" }[rating];
+  // Never colour alone: the rating word rides alongside the coloured figure.
+  return `<span class="rating" style="color:${RATING_COLORS[rating]}">${escHtml(format(value))}` +
+         `<span class="word">${word}</span></span>`;
+}
+
+// The signature device. `loads` against the page's total load count is the one
+// number that separates a page-wide problem from one unlucky load, so it gets a
+// bar in the second column rather than a digit in a narrow numeric one.
+// `markRare` is on for resources and third parties, where the question the
+// column answers is "does this finding describe the page". It is off for the
+// browser/device split, where the same low share means a small but perfectly
+// real audience segment, not an unreliable measurement.
+function coverageCell(loads, total, markRare) {
+  if (loads == null || !total) return NIL;
+  const share = loads / total;
+  const rare = markRare && share < T.prevalence.rare;
+  return `<div class="cov">` +
+    `<div class="cov-track"><div class="cov-fill" style="width:${(Math.min(share, 1) * 100).toFixed(1)}%"></div></div>` +
+    `<div class="cov-label">` +
+    `<span class="cov-text"><strong>${fmtPct(share)}</strong> ` +
+    `<span class="of">${Math.round(loads).toLocaleString()} of ${Math.round(total).toLocaleString()}</span></span>` +
+    (rare ? `<span class="chip rare" title="Below ${Math.round(T.prevalence.rare * 100)}% of loads — too few to generalise from">rare</span>` : "") +
+    `</div></div>`;
+}
+
+function aggTable(cols, rows) {
+  const head = cols.map((c) => `<th class="${c.num ? "num" : ""}">${escHtml(c.label)}</th>`).join("");
+  const body = rows.map((r) =>
+    `<tr>${cols.map((c) => `<td class="${c.num ? "num " : ""}${c.cls || ""}">${c.cell(r)}</td>`).join("")}</tr>`
+  ).join("");
+  return `<table class="agg-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+const setSlot = (id, html) => { document.getElementById(id).innerHTML = html; };
+const emptyNote = (why) => `<p class="empty-note">${escHtml(why)}</p>`;
+
+function renderSkipped() {
+  const files = DATA.skipped || [];
+  if (!files.length) return;
+  setSlot("skipped-slot",
+    `<div class="skipped-banner">Partial report — ${files.length} data file${files.length > 1 ? "s were" : " was"} ` +
+    `missing or empty and the matching section${files.length > 1 ? "s are" : " is"} incomplete: ` +
+    files.map((f) => `<code>${escHtml(f)}</code>`).join(", ") + `</div>`);
+}
+
+// ─── 0. Findings ───────────────────────────────────────────────────────
+// One row per computeFindings() result, high severity first (already sorted
+// by the rule module). The chip's color is the only variable part — the
+// three tokens named for it, inline, since severity is data and not a fixed
+// CSS class.
+const SEVERITY_COLOR = { high: "var(--dt-critical)", medium: "var(--dt-warning)", low: "var(--dt-text-secondary)" };
+function renderFindings() {
+  const findings = DATA.findings || [];
+  // Every resource- and third-party-scoped rule gates on a share of
+  // DATA.loadCount. A skipped load-count.json makes that denominator zero,
+  // which silently disables those rules rather than firing on bad math — say
+  // so, or a healthy-looking report is indistinguishable from an incomplete one.
+  const noLoadCount = !DATA.loadCount
+    ? `<p class="panel-note">load-count.json was missing or empty, so resource- and third-party-prevalence findings (render-blocking, slow-resources, slow-third-party) could not be evaluated.</p>`
+    : "";
+  if (!findings.length) {
+    setSlot("computed-findings", noLoadCount + emptyNote("No deterministic findings fired for this page."));
+    return;
+  }
+  setSlot("computed-findings", noLoadCount + findings.map((f) =>
+    // Three direct children, deliberately un-nested: the chip, the title and
+    // the evidence each have to be their own grid item for the two-column
+    // layout to place them. Wrapping title and evidence in a shared span makes
+    // them a single item and they collapse back onto one line.
+    `<div class="finding-row">` +
+    `<span class="chip finding-chip" style="color:${SEVERITY_COLOR[f.severity]};border-color:${SEVERITY_COLOR[f.severity]}">${escHtml(f.severity)}</span>` +
+    `<div class="finding-title">${escHtml(f.title)}</div>` +
+    `<div class="finding-evidence">${escHtml(f.evidence)}</div>` +
+    `</div>`
+  ).join(""));
+}
+
+// ─── 1. Page experience metrics ───────────────────────────────────────
+// One tile per metric. See the .metric-grid block for why these are tiles on
+// per-metric normalised scales rather than the shared axis five incompatible
+// units cannot have.
+const CWV_ROWS = [
+  { label: "LCP", name: "Largest contentful paint", key: "lcp", th: "lcp", fmt: formatMs },
+  { label: "FCP", name: "First contentful paint", key: "fcp", th: "fcp", fmt: formatMs },
+  { label: "INP", name: "Interaction to next paint", key: "inp", th: "inp", fmt: formatMs },
+  // CLS rates through msRating like every other row. The ported clsRating did
+  // the same two-boundary comparison but hardcoded 0.1 / 0.25 — a second copy
+  // of numbers THRESHOLDS now owns — and had no callers left once this table
+  // used msRating, so it was deleted rather than left to be picked up later.
+  // toFixed(3) alone prints this tenant's real 0.0001 as "0.000", which is a
+  // measured non-zero shown as no shift at all. Anything below the last
+  // displayed digit is labelled as such instead.
+  { label: "CLS", name: "Cumulative layout shift", key: "cls", th: "cls",
+    fmt: (v) => (v > 0 && v < 0.001 ? "< 0.001" : v.toFixed(3)) },
+  { label: "TTFB", name: "Time to first byte", key: "ttfb", th: "ttfb", fmt: formatMs },
+];
+// Strato's status vocabulary is shape-first: an ideal state is a circle with a
+// check, a warning is a triangle with an exclamation, a critical state is a
+// diamond with an X. Reproduced as inline SVG because this report ships as one
+// standalone file with no React and no Strato runtime to import icons from —
+// the shapes and the semantics are Strato's, the delivery is not.
+const RATING_SHAPES = {
+  good:
+    `<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">` +
+    `<circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
+    `<path d="M3.5 6.2 5.2 7.9 8.6 4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  "needs-improvement":
+    `<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">` +
+    `<path d="M6 1.1 11.4 10.6H0.6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M6 4.5v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>` +
+    `<circle cx="6" cy="8.9" r=".85" fill="currentColor"/></svg>`,
+  poor:
+    `<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">` +
+    `<path d="M6 .9 11.1 6 6 11.1.9 6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M4.3 4.3 7.7 7.7M7.7 4.3 4.3 7.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  none:
+    `<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">` +
+    `<circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
+    `<path d="M3.2 8.8 8.8 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+};
+const RATING_WORDS = { good: "Good", "needs-improvement": "Needs work", poor: "Poor", none: "Not measured" };
+
+// Position a value on its metric's own threshold scale, as a percentage of the
+// track. Anchors are fixed so every tile agrees: 0 -> 0%, good -> 40%,
+// poor -> 70%, and twice the poor boundary -> 100%. A value beyond that clamps
+// to the end rather than running off the track; the printed figure beside the
+// track is what carries the magnitude in that case, and the marker only has to
+// say "off the far end".
+function thresholdPos(value, t) {
+  if (!(t.good > 0) || !(t.poor > t.good)) return null;
+  const v = Math.max(0, value);
+  if (v <= t.good) return 40 * (v / t.good);
+  if (v <= t.poor) return 40 + 30 * ((v - t.good) / (t.poor - t.good));
+  return Math.min(100, 70 + 30 * ((v - t.poor) / t.poor));
+}
+
+function metricTile(row, c) {
+  const t = T[row.th];
+  const p50 = c[row.key + "P50"], p75 = c[row.key + "P75"], p95 = c[row.key + "P95"];
+  const rating = p75 == null ? "none" : msRating(p75, [t.good, t.poor]);
+  const marks = [["p50", p50], ["p75", p75], ["p95", p95]]
+    .map(([name, v]) => {
+      if (v == null) return "";
+      const pos = thresholdPos(v, t);
+      if (pos == null) return "";
+      // title, not a hover handler: the tooltip layer in this report belongs to
+      // the waterfall, and a native title needs no JS to work in print preview
+      // or after the file is emailed on.
+      return `<span class="mt-mark ${name === "p75" ? "mt-mark-p75" : ""}" style="left:${pos.toFixed(2)}%" ` +
+             `title="${escHtml(name + " " + row.fmt(v))}"></span>`;
+    }).join("");
+  return `<article class="metric-tile" data-rating="${rating}">` +
+    `<div class="mt-head"><span class="mt-abbr">${escHtml(row.label)}</span>` +
+      `<span class="mt-status">${RATING_SHAPES[rating]}${escHtml(RATING_WORDS[rating])}</span></div>` +
+    `<div class="mt-name">${escHtml(row.name)}</div>` +
+    `<div class="mt-value">${fmt(p75, row.fmt)}<span class="mt-value-tag">p75</span></div>` +
+    `<div class="mt-scale">` +
+      `<div class="mt-track">` +
+        `<span class="mt-zone mt-zone-good"></span>` +
+        `<span class="mt-zone mt-zone-ni"></span>` +
+        `<span class="mt-zone mt-zone-poor"></span>` +
+      `</div>${marks}</div>` +
+    `<div class="mt-bounds"><span>good \u2264 ${escHtml(row.fmt(t.good))}</span>` +
+      `<span>poor &gt; ${escHtml(row.fmt(t.poor))}</span></div>` +
+    `<div class="mt-tail"><span>p50 <b>${fmt(p50, row.fmt)}</b></span>` +
+      `<span>p95 <b>${fmt(p95, row.fmt)}</b></span></div>` +
+    // Each metric has its own sample: not every load reports every metric, and
+    // INP comes from a different event type than the other four.
+    (c[row.key + "N"] != null ? `<div class="mt-tail"><span>n <b>${fmtInt(c[row.key + "N"])}</b></span></div>` : "") +
+    `</article>`;
+}
+
+function renderCwv() {
+  const c = DATA.cwv;
+  document.getElementById("experience-note").innerHTML = c.loads == null
+    ? "No page summaries returned for this page."
+    : `Percentiles over <strong>${Math.round(c.loads).toLocaleString()}</strong> page loads. ` +
+      `LCP, FCP, CLS and TTFB are as reported by the page-load user action; INP is from the page summary, ` +
+      `which covers the whole visit. <strong>n</strong> is the loads that reported each metric. ` +
+      `Each tile is scaled to its own thresholds, so the zone boundaries line up across all five. ` +
+      `p75 is the assessed figure; LCP, INP and CLS are the three Core Web Vitals.`;
+  if (c.loads == null) {
+    setSlot("experience-slot", emptyNote("No page summaries returned for this page."));
+    return;
+  }
+  setSlot("experience-slot",
+    `<div class="metric-grid">${CWV_ROWS.map((r) => metricTile(r, c)).join("")}</div>`);
+}
+
+// ─── 1b. LCP breakdown ───────────────────────────────────────────────
+// The four parts add up to LCP on any one load; their p75s across loads do not,
+// so the page-wide row is tiles and only the sampled load gets a stacked bar.
+// Colours match the TTFB / FP / FCP / LCP markers on the waterfall.
+const LCP_PART_DEFS = [
+  { key: "ttfb", label: "TTFB", color: "#358F66", what: "server response" },
+  { key: "loadDelay", label: "Resource load delay", color: "#B87C25", what: "TTFB until the LCP resource is requested" },
+  { key: "loadDuration", label: "Resource load duration", color: "#3F6FBF", what: "fetching the LCP resource" },
+  { key: "renderDelay", label: "Element render delay", color: "#AF5285", what: "until the element paints" },
+];
+const xpathText = (xp) => (xp && xp.length ? xp.join(" › ") : null);
+const xpathTail = (xp, n = 3) => (xp && xp.length ? (xp.length > n ? "… › " : "") + xp.slice(-n).join(" › ") : null);
+
+function renderLcp() {
+  const p = DATA.lcpParts || {}, d = summary.lcpDetail;
+  const note = document.getElementById("lcp-note");
+  if (p.n == null && !d) {
+    note.textContent = "";
+    setSlot("lcp-parts-slot", emptyNote("No LCP breakdown was returned for this page."));
+    return;
+  }
+  note.innerHTML = `LCP split into the four parts that add up to it on each load. Page-wide figures are p75 over ` +
+    `<strong>${fmtInt(p.n)}</strong> loads that reported LCP and TTFB; the parts' p75s do not add up to the LCP p75. ` +
+    `The two resource parts cover image LCPs only — text has no resource to fetch.`;
+  setSlot("lcp-parts-slot", `<div class="metrics-row">` +
+    rateTile("LCP element is an image", p.imageN, p.n, "loads") +
+    LCP_PART_DEFS.map((x) => tile(x.label, fmt(p[x.key + "P75"], formatMs), `p75 · ${x.what}`)).join("") +
+    `</div>`);
+
+  let sample = "";
+  if (d) {
+    const parts = LCP_PART_DEFS.map((x) => ({ ...x, v: d.parts[x.key] })).filter((x) => x.v != null && x.v > 0);
+    sample = `<div class="lcp-sub">This action</div>` +
+      (parts.length
+        ? `<div class="lcp-bar">${parts.map((x) => `<span style="flex:${x.v} 0 0;background:${x.color}" title="${escHtml(x.label + " " + formatMs(x.v))}"></span>`).join("")}</div>` +
+          `<div class="lcp-key">${parts.map((x) => `<span><i style="background:${x.color}"></i>${escHtml(x.label)} <b>${escHtml(formatMs(x.v))}</b></span>`).join("")}</div>`
+        : "") +
+      `<dl class="report-context">` + [
+        ["LCP", fmt(summary.lcpMs, formatMs)],
+        ["Element", summary.lcpElementType ? `&lt;${escHtml(summary.lcpElementType.toLowerCase())}&gt;` : NIL],
+        ["Resource", summary.lcpElementUrl ? `<span class="xpath">${escHtml(summary.lcpElementUrl)}</span>` : "none — text"],
+        ["Size", d.sizePx != null ? `${fmtInt(d.sizePx)} px²` : NIL],
+        ["LCP updates", fmtInt(d.updateCount)],
+      ].map(([k, v]) => `<div><dt>${escHtml(k)}</dt><dd>${v}</dd></div>`).join("") + `</dl>` +
+      (d.xpath ? `<div class="xpath">${escHtml(xpathText(d.xpath))}</div>` : "");
+  }
+  setSlot("lcp-sample-slot", sample);
+
+  const rows = DATA.lcpElements || [];
+  // Text LCPs have no resource and are listed by element path instead.
+  const noun = rows.every((r) => r.url) ? "resource" : "element";
+  setSlot("lcp-elements-slot", !rows.length ? "" : `<div class="lcp-sub">Most common LCP ${noun}s</div>` + aggTable([
+    { label: noun[0].toUpperCase() + noun.slice(1), cell: (r) => {
+        const full = r.url || xpathText(r.xpath) || "—";
+        const shown = r.url ? r.url.replace(/^https?:\/\/[^/]+/, "") : (xpathTail(r.xpath) || "—");
+        // Keep the end: on long CMS paths the filename is the part that identifies the image.
+        return `<span class="path lcp-el" title="${escHtml(full)}">${escHtml(shown.length > 60 ? "…" + shown.slice(-59) : shown)}</span>`;
+      } },
+    { label: "Kind", cell: (r) => (r.url ? "image" : "text") + (r.tag ? ` &lt;${escHtml(r.tag.toLowerCase())}&gt;` : "") },
+    { label: "Share of loads", cell: (r) => coverageCell(r.loads, DATA.cwv.lcpN, false) },
+    { label: "LCP p75", num: true, cls: "lead", cell: (r) => ratingCell(r.lcpP75, "lcp", formatMs) },
+    { label: "Load delay p75", num: true, cell: (r) => fmt(r.loadDelayP75, formatMs) },
+    { label: "Load duration p75", num: true, cell: (r) => fmt(r.loadDurationP75, formatMs) },
+    { label: "Render delay p75", num: true, cell: (r) => fmt(r.renderDelayP75, formatMs) },
+  ], rows));
+}
+
+// ─── 2 & 3. Slowest and heaviest resources ────────────────────────────
+const RESOURCE_COLS = [
+  { label: "Resource", cell: (r) => {
+      const path = r.path || "/";
+      return `<span class="path" title="${escHtml(path)}">${escHtml(truncate(path, 60))}</span>` +
+        (r.failures > 0 ? ` <span class="chip" style="color:var(--critical);border-color:color-mix(in srgb, var(--critical) 45%, transparent)">${r.failures.toLocaleString()} failed requests</span>` : "") +
+        (r.blocking > 0 ? ` <span class="chip">render blocking</span>` : "");
+    } },
+  { label: "Present in", cell: (r) => coverageCell(r.loads, DATA.loadCount, true) },
+  { label: "Domain", cell: (r) => escHtml(r.domain || "—") },
+  { label: "Type", cell: (r) => escHtml(r.initiatorType || "—") },
+  { label: "p50", num: true, cell: (r) => fmt(r.durationP50, formatMs) },
+  { label: "p75", num: true, cls: "lead", cell: (r) => fmt(r.durationP75, formatMs) },
+  { label: "p95", num: true, cell: (r) => fmt(r.durationP95, formatMs) },
+  { label: "Transfer p75", num: true, cell: (r) => fmt(r.transferP75, formatBytes) },
+];
+// The PDF shows fewer rows than the screen (see the print stylesheet), so the
+// count in each note carries both and print swaps which one shows.
+const TOP_N = `<span class="scr-only">20</span><span class="print-only">8</span>`;
+// Nulls sort last in both directions — an unreported figure is not a small one.
+const byDesc = (field) => (a, b) =>
+  (b[field] == null ? -Infinity : b[field]) - (a[field] == null ? -Infinity : a[field]);
+
+function renderResourceTable(slotId, noteId, field, blurb) {
+  const rows = [...DATA.resources].sort(byDesc(field)).slice(0, 20);
+  const note = document.getElementById(noteId);
+  if (!rows.length) {
+    note.textContent = "";
+    setSlot(slotId, emptyNote("No resource timings were returned for this page."));
+    return;
+  }
+  note.innerHTML = `${blurb} <strong>Present in</strong> is the share of the page's ` +
+    `${DATA.loadCount == null ? "—" : Math.round(DATA.loadCount).toLocaleString()} loads that requested this resource: ` +
+    `a slow figure over a full bar is a page problem, the same figure over a sliver is a handful of unlucky loads.`;
+  setSlot(slotId, aggTable(RESOURCE_COLS, rows));
+}
+
+// ─── 4. Third parties ─────────────────────────────────────────────────
+// Rows are third party by url.provider, the RUM agent's own classification
+// (fpa-thirdparty-agg.dql) — the report trusts it rather than second-guessing
+// it against the sampled page's hostname, so the table does not depend on the
+// instance summary being present.
+function renderThirdParty() {
+  const note = document.getElementById("thirdparty-note");
+  const rows = DATA.thirdParty.filter((r) => r.domain).sort(byDesc("transferP75"));
+  if (!rows.length) {
+    note.textContent = "";
+    setSlot("thirdparty-slot", emptyNote("No third-party requests were recorded for this page."));
+    return;
+  }
+  note.innerHTML = `${rows.length} third-party domain${rows.length > 1 ? "s" : ""}, by transfer size. ` +
+    `<strong>Request time per load</strong> sums the domain's requests on each load; parallel requests overlap, ` +
+    `so it is time spent fetching, not time added to the page load.`;
+  setSlot("thirdparty-slot", aggTable([
+    { label: "Domain", cell: (r) => `<span class="path">${escHtml(r.domain)}</span>` },
+    { label: "Present in", cell: (r) => coverageCell(r.loads, DATA.loadCount, true) },
+    { label: "Requests", num: true, cell: (r) => fmtInt(r.requests) },
+    { label: "Per load", num: true, cell: (r) => (r.loads ? (r.requests / r.loads).toFixed(1) : NIL) },
+    { label: "Request time per load p75", num: true, cls: "lead", cell: (r) => fmt(r.durationP75, formatMs) },
+    { label: "Transfer p75", num: true, cell: (r) => fmt(r.transferP75, formatBytes) },
+  ], rows));
+}
+
+// ─── 5. Long tasks and errors ─────────────────────────────────────────
+// Stat tiles rather than a chart: each of these is one number with a
+// denominator, which is the definition of a stat tile, not of a plot.
+const tile = (label, value, sub) =>
+  `<div class="metric-tile"><span class="label">${escHtml(label)}</span>` +
+  `<p class="value">${value}</p><span class="sub">${sub}</span></div>`;
+const rateTile = (label, count, denom, denomLabel) =>
+  // With no denominator there is no rate, so the sub-label is dropped rather
+  // than reading "75 of — loads" beneath a "—" value. Unreachable in practice:
+  // count and denominator come from the same query row, so a missing file
+  // nulls both and the partial-report banner fires.
+  tile(label, count == null || !denom ? NIL : fmtPct(count / denom),
+    count == null ? "not reported"
+      : !denom ? ""
+      : `${Math.round(count).toLocaleString()} of ${Math.round(denom).toLocaleString()} ${denomLabel}`);
+
+function renderMainThread() {
+  const lt = DATA.longTasks, er = DATA.errors;
+  document.getElementById("mainthread-note").innerHTML =
+    `Rates are over each measure's own denominator — long tasks over ` +
+    `<strong>${lt.loads == null ? "—" : Math.round(lt.loads).toLocaleString()}</strong> loads, ` +
+    `errors over <strong>${er.loads == null ? "—" : Math.round(er.loads).toLocaleString()}</strong>.`;
+  setSlot("longtasks-slot", `<div class="metrics-row">` +
+    rateTile("Loads with long tasks", lt.loadsWithLongTasks, lt.loads, "loads") +
+    tile("Long tasks per load", fmtInt(lt.countP75), "p75") +
+    tile("Average long task", fmt(lt.avgDurationP75, formatMs), "p75 of per-load average") +
+    `</div>`);
+  setSlot("errors-slot", `<div class="metrics-row">` +
+    rateTile("Loads with any error", er.loadsWithAnyError, er.loads, "loads") +
+    rateTile("Loads with a JS exception", er.loadsWithException, er.loads, "loads") +
+    rateTile("Loads with a 4xx", er.loadsWith4xx, er.loads, "loads") +
+    rateTile("Loads with a 5xx", er.loadsWith5xx, er.loads, "loads") +
+    rateTile("Loads with another failed request", er.loadsWithHttpOther, er.loads, "loads") +
+    rateTile("Loads with a CSP violation", er.loadsWithCsp, er.loads, "loads") +
+    tile("Exceptions", fmtInt(er.exceptionTotal), "total across all loads") +
+    tile("4xx responses", fmtInt(er.http4xxTotal), "total across all loads") +
+    tile("5xx responses", fmtInt(er.http5xxTotal), "total across all loads") +
+    tile("Other failed requests", fmtInt(er.httpOtherTotal), "total across all loads") +
+    tile("CSP violations", fmtInt(er.cspTotal), "total across all loads") +
+    `</div>` +
+    // One bug often appears as several rows: each browser words the message differently.
+    ((DATA.topExceptions || []).length ? `<div class="lcp-sub">Most common exceptions</div><div class="table-scroll">` + aggTable([
+      { label: "Exception", cell: (r) => `<span class="path lcp-el" title="${escHtml(r.message || "")}">${escHtml(truncate(r.message || "—", 90))}</span>` },
+      { label: "Type", cell: (r) => escHtml(r.type || "—") },
+      { label: "Loads affected", cell: (r) => coverageCell(r.loads, er.loads, true) },
+      { label: "Occurrences", num: true, cell: (r) => fmtInt(r.occurrences) },
+    ], DATA.topExceptions) + `</div>` : ""));
+}
+
+// ─── 6. Browser and device ────────────────────────────────────────────
+function renderBrowserDevice() {
+  const rows = [...DATA.browserDevice].sort(byDesc("loads"));
+  const note = document.getElementById("browserdevice-note");
+  if (!rows.length) {
+    note.textContent = "";
+    setSlot("browserdevice-slot", emptyNote("No browser or device breakdown was returned for this page."));
+    return;
+  }
+  // Share is against the rows' own total, not DATA.loadCount: this query counts
+  // page summaries, which is a different population from hard-navigation loads.
+  const total = rows.reduce((a, r) => a + (r.loads || 0), 0);
+  note.innerHTML = `<strong>${total.toLocaleString()}</strong> loads split by browser and device. ` +
+    `A segment with a materially worse LCP p75 than the bulk of traffic is a targeting problem, not a page-wide one.`;
+  setSlot("browserdevice-slot", aggTable([
+    { label: "Browser", cell: (r) => `<span class="lead">${escHtml(r.browser || "—")}</span>` },
+    { label: "Device", cell: (r) => escHtml(r.device || "—") },
+    { label: "Share of loads", cell: (r) => coverageCell(r.loads, total, false) },
+    { label: "LCP p75", num: true, cell: (r) => ratingCell(r.lcpP75, "lcp", formatMs) },
+  ], rows));
+}
+
+const contextGrid = (id, rows) => setSlot(id, rows.map(([k, v]) =>
+  `<div><dt>${escHtml(k)}</dt><dd>${v}</dd></div>`
+).join(""));
+
+// Report scope — the application and the page — is stated once, in the title
+// block, server-side. What is left here is the waterfall's own context: a
+// single sampled load, where every field (when it happened, on what browser,
+// which action instance) is true only of that one visit and would claim
+// report-wide scope if it sat in the header.
+// Deep link into Users & Sessions for the sampled load, so a reader can open
+// Dynatrace's own session viewer on the exact action this waterfall was built
+// from. Shape, from a real link:
+//
+//   {env}/ui/apps/dynatrace.users.sessions/session-viewer
+//        /{dt.rum.session.id}/{ISO timestamp}?event={event id}&perspective=general&tf=...
+//
+// Every part has to be present or the link lands somewhere useless, so it
+// degrades to plain text unless all four resolve. --environment is the tenant
+// base URL and is the only one not derivable from the data.
+//
+// The timestamp is trimmed to milliseconds: Grail returns start_time at
+// nanosecond precision ("...:07.244999936Z") and the viewer's path segment is
+// an ISO instant ("...:07.244Z").
+//
+// tf is a 30-day window rather than the "@d;now" (today) the example carried,
+// because a report is routinely written about a load from earlier in the
+// 7-day query window, and a same-day timeframe would exclude it.
+const SESSION_VIEWER_TF = "-30d%3Bnow";
+function sessionViewerLink(uaId) {
+  const label = `<span class="id">${escHtml(uaId || "—")}</span>`;
+  // Pages points a /ui/… path at the viewer's own tenant, so no environment URL.
+  const eventId = (DATA.instance.action || {}).eventId;
+  const ts = summary.startTime ? new Date(summary.startTime).toISOString() : null;
+  if (!summary.sessionId || !eventId || !ts) return label;
+  const href = `/ui/apps/dynatrace.users.sessions/session-viewer/` +
+    `${encodeURIComponent(summary.sessionId)}/${encodeURIComponent(ts)}` +
+    `?event=${encodeURIComponent(eventId)}&perspective=general&tf=${SESSION_VIEWER_TF}`;
+  return `<a class="ctx-link" href="${escHtml(href)}" target="_blank" rel="noopener">${label}` +
+    `<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true">` +
+    `<path d="M4.5 2h5.5v5.5M10 2 4 8M8 10H2V4" fill="none" stroke="currentColor" ` +
+    `stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+    `<span class="sr-only"> (opens in Users \u0026 Sessions)</span></a>`;
+}
+
+// The action id is read off the request rows rather than the summary: request
+// events are scoped to the user action by definition, while
+// user_action.instance_id is null on the page-summary event.
+function renderWaterfallContext() {
+  const uaId = (requests.find((r) => r.uaInstanceId) || {}).uaInstanceId || null;
+  const captured = summary.startTime
+    ? new Date(summary.startTime).toLocaleString(undefined,
+        { dateStyle: "medium", timeStyle: "short" })
+    : null;
+  contextGrid("waterfall-context", [
+    ["Captured", escHtml(captured || "—")],
+    ...(action && action.name ? [["Action", escHtml(action.name)]] : []),
+    ["Browser", escHtml([summary.browserName, summary.browserVersion].filter(Boolean).join(" ") || "—")],
+    ["Platform", escHtml([summary.osName, summary.deviceType].filter(Boolean).join(" · ") || "—")],
+    // The session id is deliberately not shown: 34 opaque characters, and
+    // nothing a reader uses by eye. It is in the href instead, which is the
+    // one thing it is actually good for.
+    ["Action instance", sessionViewerLink(uaId)],
+    // Only when it did not simply complete: a timed-out or abandoned action
+    // stretches the axis to its end, and this is what explains that.
+    ...(action && action.completeReason && action.completeReason !== "completed"
+      ? [["Action ended", escHtml(action.completeReason.replace(/_/g, " "))]] : []),
+  ]);
+}
+
+function renderAggregates() {
+  renderWaterfallContext();
+  renderSkipped();
+  renderFindings();
+  renderCwv();
+  renderLcp();
+  renderResourceTable("slowest-slot", "slowest-note", "durationP75", `Top ${TOP_N} by p75 duration.`);
+  renderResourceTable("heaviest-slot", "heaviest-note", "transferP75", `Top ${TOP_N} by p75 transfer size.`);
+  renderThirdParty();
+  renderMainThread();
+  renderBrowserDevice();
+}
+
+function renderAll() {
+  renderAggregates();
+  renderControls();
+  renderWaterfall();
+}
+
+// Sticky pills container (fixed overlay, lives outside normal flow)
+const stickyContainer = el("div", "sticky-pills");
+stickyContainer.id = "sticky-pills";
+document.body.appendChild(stickyContainer);
+window.addEventListener("scroll", updateStickyPills, { passive: true });
+window.addEventListener("resize", updateStickyPills);
+
+renderAll();
+
+// ═══ Tabs ══════════════════════════════════════════════════════════════
+const TABS = ["waterfall", "findings", "tour"];
+function showTab(name) {
+  for (const n of TABS) {
+    const on = n === name, b = document.getElementById("t-" + n);
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    document.getElementById("tab-" + n).hidden = !on;
+  }
+  if (name === "tour") tourFit(); else tourPause();
+  updateStickyPills();
+}
+const tabBar = document.querySelector(".tabs");
+tabBar.addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) showTab(b.id.slice(2)); });
+tabBar.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const i = TABS.findIndex((n) => document.getElementById("t-" + n).getAttribute("aria-selected") === "true");
+  const n = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+  showTab(n);
+  document.getElementById("t-" + n).focus();
+});
+
+// ═══ Guided tour ═══════════════════════════════════════════════════════
+// The same sampled load as the Waterfall tab, redrawn by seek(t): a pure
+// function of tour time, with no CSS transitions and no state carried between
+// frames, so any moment renders on its own (scrubbing, chapter jumps, and a
+// later MP4 capture all call the same function). Beats come from TOUR, which
+// the analyst writes per run; this code only knows how to film them.
+const TOUR = {{TOUR_JSON}};
+const VW = 1600, VH = 900;
+const WF_X = 48, WF_Y = 84, WF_W = 1502, LABEL_W = 532, ROWS_Y = 50, ROWS_H = 462;
+const MOVE = 1.1;                       // seconds a camera move between beats takes
+const FIX_A = 1.2, FIX_B = 2.8;         // when an opportunity's change plays inside its beat
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (x) => (x = clamp(x), x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const popIn = (x) => { x = clamp(x); return 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2); };
+const tPlain = (s) => String(s || "").replace(/[`*]/g, "").replace(/\{[\w:]+\}/g, "");
+const r10 = (v) => Math.round(v / 10) * 10;
+
+const tOrigin = navRequest?.startAbsoluteMs ?? summary.performanceTimeOriginMs;
+const PAGE_HOST = (() => { try { return new URL(summary.pageUrl).host; } catch { return ""; } })();
+const T_REQ = requests.map((r, i) => ({ i, r, s: r.startAbsoluteMs - tOrigin, e: r.endAbsoluteMs - tOrigin,
+  type: resolveType(r), url: (r.urlDomain || "") + (r.urlPath || "") }));
+const N_REQ = T_REQ.length;
+const T_MARKERS = buildPhaseMarkers();
+// Opt-in extra markers (TOUR.extraMarkers: ["dcl"]): DOMContentLoaded, when the HTML is parsed and deferred scripts have run.
+if ((TOUR.extraMarkers || []).includes("dcl") && navRequest?.domContentLoadedEventStartNs > 0)
+  T_MARKERS.push({ key: "dcl", label: "DCL", color: "#6B6C8F", valueMs: navRequest.domContentLoadedEventStartNs / 1e6 });
+const T_LT = [...(summary.longTaskOccurrences || [])].sort((a, b) => a.startMs - b.startMs);
+const actionEndMs = action && action.startAbsoluteMs != null && action.durationMs != null
+  ? (action.endAbsoluteMs ?? action.startAbsoluteMs + action.durationMs) - tOrigin : 0;
+const T_MAX = Math.max(...T_REQ.map((q) => q.e), ...T_MARKERS.map((m) => m.valueMs), actionEndMs, 500) * 1.02;
+
+const tourLabel = (r) => {
+  const s = (r.urlDomain && r.urlDomain !== PAGE_HOST ? r.urlDomain : "") + (r.urlPath || "/");
+  return s.length > 46 ? "…" + s.slice(-45) : s;
+};
+// Same segmentation as the Waterfall tab's bars: stall, waiting (light),
+// receiving (dark), and the document's processing / onload phases.
+function tourSegments(req, s, keep) {
+  const { light, dark } = resourceColors(req);
+  const type = resolveType(req), isNav = type === "navigation" || type === "document";
+  const out = [];
+  const add = (a, b, bg, ring, stall) => { if (b - a >= (keep ? 0 : 1)) out.push({ a, b, bg, ring, stall }); };
+  if (req.hasFailed || req.hasCspViolation) add(s, s + req.durationMs, "var(--critical)");
+  else if (req.hasW3cTimings && req.requestStartNs != null) {
+    const f = (req.fetchStartNs ?? 0) / 1e6, q = req.requestStartNs / 1e6, p = (req.responseStartNs ?? req.requestStartNs) / 1e6;
+    const end = req.responseEndNs != null && req.responseEndNs / 1e6 > 0.05 ? req.responseEndNs / 1e6 : req.durationMs;
+    add(s + f, s + q, null, null, true); add(s + q, s + p, light, dark); add(s + p, s + end, dark);
+  } else if (isNav && summary.ttfbMs > 0 && summary.ttfbMs < req.durationMs) {
+    add(s, s + summary.ttfbMs, light, dark); add(s + summary.ttfbMs, s + req.durationMs, dark);
+  } else add(s, s + req.durationMs, dark);
+  if (isNav && !req.hasFailed && req.responseEndNs != null) {
+    const re = s + req.responseEndNs / 1e6;
+    const ls = req.loadEventStartNs != null ? s + req.loadEventStartNs / 1e6 : null;
+    const le = req.loadEventEndNs != null ? s + req.loadEventEndNs / 1e6 : null;
+    const pe = ls ?? le;
+    if (pe != null) add(re, pe, "#7C3AED");
+    if (ls != null && le != null) add(ls, le, "#34D399");
+  }
+  if (!out.some((g) => g.b - g.a >= 1)) out.push({ a: s, b: s, bg: dark, min: true });
+  return out;
+}
+
+// where: { url: "substr" | [..], type, provider, startBefore, startAfter, first },
+// or an array of those (their union).
+function tourMatch(w) {
+  if (!w) return [];
+  if (Array.isArray(w)) return [...new Set(w.flatMap(tourMatch))].sort((a, b) => a - b);
+  const urls = w.url == null ? null : [].concat(w.url), types = w.type == null ? null : [].concat(w.type);
+  const hits = T_REQ.filter((q) =>
+    (!urls || urls.some((u) => q.url.includes(u))) &&
+    (!types || types.includes(q.type) || types.includes(q.r.performanceInitiatorType)) &&
+    (!w.provider || q.r.urlProvider === w.provider) &&
+    (w.startBefore == null || q.s < w.startBefore) &&
+    (w.startAfter == null || q.s >= w.startAfter)).map((q) => q.i);
+  return w.first ? hits.slice(0, 1) : hits;
+}
+
+// ── Opportunity scenarios, computed from the load, never typed into the copy ──
+// A model edits requests and/or the page's clock:
+//   start, stall: 0, firstByte ("document" | ms), recv (factor)  the LCP request
+//   edits: [{ where, stall, firstByte, recv, unblock }]           any other rows
+//   ttfb: ms        the document answers this fast; later events shift earlier
+//   htmlRatio: r    the HTML downloads r× smaller; events gated on it move up
+//   splitLongTasks  the LCP image paints without waiting out a long task
+//   paintNow        the LCP paints as soon as it is ready (drops RESID)
+// LCP ≈ max(LCP ready, first-paint floor) + RESID, then through the clock.
+// The floor moves only by what the render-blocking chain gains, so the time
+// between the last blocking request and the first paint stays. RESID is the
+// gap today that the rule can't place (decode, paint, script revealing the
+// element); text LCPs are "ready" at the floor. A whatif beat may stack on an
+// earlier one (from); a compare beat may add combinations (combos).
+// The navigation document is sometimes reported as "blocking"; it is not a blocking subresource.
+const RB_I = T_REQ.filter((x) => x.r.renderBlockingStatus === "blocking" && x.r.performanceInitiatorType !== "navigation").map((x) => x.i);
+const RB_END = Math.max(0, ...RB_I.map((i) => T_REQ[i].e));
+const LCP_NOW = summary.lcpMs, FCP_NOW = summary.fcpMs ?? null;
+const FLOOR = Math.max(FCP_NOW ?? 0, RB_END);
+const NAV_RS = summary.ttfbMs ?? 0;
+const NAV_RE = navRequest && navRequest.responseEndNs != null ? navRequest.responseEndNs / 1e6 : NAV_RS;
+const LCP_I = TOUR.lcp ? tourMatch(TOUR.lcp)[0] : undefined;
+const LCP_KEYS = ["start", "stall", "firstByte", "recv"];
+const ID = (t) => t;
+function editReq(q, e) {
+  let r = q.r;
+  const s = e.start != null ? e.start : q.s;
+  if (r.hasW3cTimings && r.requestStartNs != null && r.responseStartNs != null) {
+    r = { ...r, responseEndNs: r.responseEndNs ?? r.responseStartNs };
+    const shift = (d, fromReq) => { if (fromReq) r.requestStartNs += d; r.responseStartNs += d; r.responseEndNs += d; r.durationMs += d / 1e6; };
+    // Queueing and the row's own connection setup: under HTTP/2 it reuses the open connection.
+    if (e.stall === 0) shift((r.fetchStartNs ?? 0) - r.requestStartNs, true);
+    if (e.firstByte != null) shift((e.firstByte === "document" ? summary.ttfbMs : e.firstByte) * 1e6 - (r.responseStartNs - r.requestStartNs));
+    if (e.recv != null) { const d = (r.responseEndNs - r.responseStartNs) * (e.recv - 1); r.responseEndNs += d; r.durationMs += d / 1e6; }
+  }
+  return { s, r, e: s + r.durationMs };
+}
+function clockOf(m) {
+  const d = m.ttfb != null && NAV_RS > 0 ? Math.max(0, NAV_RS - m.ttfb) : 0;
+  const k = m.htmlRatio > 1 && NAV_RE > NAV_RS ? 1 - 1 / m.htmlRatio : 0;
+  if (!d && !k) return ID;
+  return (t) => {
+    if (k) t = t <= NAV_RS ? t : t <= NAV_RE ? NAV_RS + (t - NAV_RS) * (1 - k) : t - (NAV_RE - NAV_RS) * k;
+    return d ? (t <= NAV_RS ? t * (1 - d / NAV_RS) : t - d) : t;
+  };
+}
+const bump = (t) => { for (const lt of T_LT) if (t > lt.startMs && t < lt.startMs + lt.durationMs) t = lt.startMs + lt.durationMs; return t; };
+let RESID = 0;
+function applyModel(m) {
+  const W = clockOf(m), ed = new Map(), unblocked = new Set();
+  if (LCP_I != null && LCP_KEYS.some((k) => m[k] != null)) ed.set(LCP_I, editReq(T_REQ[LCP_I], m));
+  for (const e of m.edits || []) for (const i of tourMatch(e.where)) {
+    const cur = ed.get(i);
+    ed.set(i, editReq(cur ? { ...T_REQ[i], s: cur.s, r: cur.r } : T_REQ[i], e));
+    if (e.unblock) unblocked.add(i);
+  }
+  const endOf = (i) => (ed.has(i) ? ed.get(i).e : T_REQ[i].e);
+  const rbEnd = Math.max(0, ...RB_I.filter((i) => !unblocked.has(i)).map(endOf));
+  const gain = Math.max(0, RB_END - rbEnd);
+  const fcp = Math.max(FCP_NOW != null ? FCP_NOW - gain : 0, rbEnd);
+  let ready = fcp;
+  if (LCP_I != null) { ready = endOf(LCP_I); if (!m.splitLongTasks) ready = bump(ready); }
+  const metric = TARGET_I ? W(Math.max(...TARGET_I.map(endOf))) : null;
+  const segs = T_REQ.map((q, i) => { const x = ed.get(i); return tourSegments(x ? x.r : q.r, x ? x.s : q.s, true).map((g) => ({ a: W(g.a), b: W(g.b) })); });
+  return { model: m, W, ed, segs, gain, ready, fcp: W(fcp), est: metric ?? W(Math.max(ready, fcp) + (m.paintNow ? 0 : RESID)),
+    lcpMoved: LCP_I != null && (ed.has(LCP_I) || W !== ID) };
+}
+// target: { where, label } measures opportunities on when those requests finish
+// (the content a loader-screen LCP hides) instead of LCP.
+const TARGET_I = TOUR.target ? tourMatch(TOUR.target.where) : null;
+const merge = (...ms) => ms.reduce((o, m) => ({ ...o, ...m, edits: [...(o.edits || []), ...(m.edits || [])] }), {});
+const SCEN = {};
+let BASE = LCP_NOW;
+if (LCP_NOW != null || TARGET_I) {
+  RESID = Math.max(0, LCP_NOW - Math.max(applyModel({}).ready, FLOOR));
+  SCEN.today = { id: "today", label: "Today", ...applyModel({}) };
+  if (TARGET_I) BASE = SCEN.today.est; else SCEN.today.est = LCP_NOW;
+  const add = (id, label, from, m) => { SCEN[id] = { id, label: label || id, from, ...applyModel(m) }; };
+  for (const b of TOUR.beats || []) {
+    if (b.kind === "whatif" && b.id) add(b.id, b.label, b.from || "today", merge(SCEN[b.from]?.model || {}, b.model || {}));
+    for (const c of b.combos || []) add(c.id, c.label, "today", merge(...c.of.map((id) => SCEN[id]?.model || {})));
+  }
+}
+const lcpOf = (id) => (SCEN[id] ? SCEN[id].est : BASE);
+function token(k, B) {
+  const [name, ref] = k.split(":"), S = SCEN[ref || (B && B.id)];
+  if (name === "lcp") return formatMs(LCP_NOW);
+  if (name === "base") return formatMs(r10(BASE));
+  if (name === "resid") return formatMs(Math.round(RESID));
+  if (name === "floor") return formatMs(Math.round(FLOOR));
+  if (!S || S.id === "today") return null;
+  const saved = BASE - S.est;
+  if (name === "est") return formatMs(r10(S.est));
+  if (name === "saved") return formatMs(r10(saved));
+  if (name === "savedPct") return Math.round((saved / BASE) * 100) + "%";
+  return null;
+}
+// Tour copy may use `code`, **bold** and {est} {saved} {savedPct} (this beat's
+// scenario, or {est:id}), {lcp}, {resid} and {floor}; escaped first.
+const tInline = (s, B) => escHtml(String(s || "").replace(/\{(\w+(?::\w+)?)\}/g, (m, k) => token(k, B) ?? m))
+  .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/(\d) (ms|s|KB|MB|%)(?=\W|$)/g, "$1\u00a0$2").replace(/≈ /g, "≈\u00a0");
+const spanMs = (v, B) => typeof v === "number" ? v : v === "lcp" ? BASE : v === "est" && SCEN[B.id] ? SCEN[B.id].est : NaN;
+
+// Each beat resolves once to a camera (time window, row zoom, label column)
+// and per-row weight/emphasis; seek() eases from the previous beat's values.
+// isolate: rows outside `where` collapse to nothing, so the focus rows sit
+// together at full size. Wide shots drop the name column for timeline width.
+let tAcc = 0;
+const BEATS = (TOUR.beats || []).map((b, k) => {
+  const focus = tourMatch(b.where), fset = new Set(focus);
+  const iso = !!b.isolate && focus.length > 0;
+  const win = b.window || [0, T_MAX];
+  let rowH = ROWS_H / N_REQ, top = 0;
+  if (iso) {
+    rowH = clamp(ROWS_H / (focus.length + 1.5), 15, 60);
+    top = -(ROWS_H / rowH - focus.length) / 2;
+  } else if (focus.length && b.frame !== "all") {
+    const lo = Math.min(...focus), hi = Math.max(...focus);
+    rowH = clamp(ROWS_H / (hi - lo + 3), 15, 40);
+    const vis = ROWS_H / rowH;
+    top = clamp((lo + hi + 1) / 2 - vis / 2, 0, Math.max(0, N_REQ - vis));
+  }
+  const dim = focus.length && !iso ? 0.2 : (b.dim ?? 1);
+  const beat = { ...b, k, t0: tAcc, focus, w0: win[0], w1: win[1], rowH, top, labelW: rowH >= 14 ? LABEL_W : 0,
+    w: T_REQ.map((q) => (iso && !fset.has(q.i) ? 0 : 1)),
+    op: T_REQ.map((q) => (fset.has(q.i) ? 1 : dim)),
+    hl: T_REQ.map((q) => (fset.has(q.i) && !iso ? 1 : 0)),
+    lt: b.longtasks ? 1 : 0, mk: new Set((b.markers || []).map((m) => m.toLowerCase())) };
+  tAcc += b.dur;
+  return beat;
+});
+const T_DUR = tAcc || 1;
+const REPLAY = BEATS.find((b) => b.kind === "replay");
+const RP_A = REPLAY ? REPLAY.t0 + 0.6 : 0, RP_B = REPLAY ? REPLAY.t0 + REPLAY.dur - 1.2 : 0;
+// Before the replay nothing has loaded; after it, everything has.
+const playheadAt = (t) => !REPLAY ? T_MAX : t <= RP_A ? 0 : t >= RP_B ? T_MAX : ((t - RP_A) / (RP_B - RP_A)) * T_MAX;
+const crossAt = (ms) => (REPLAY ? RP_A + (ms / T_MAX) * (RP_B - RP_A) : -99);
+
+// ── Stage DOM, built once ──
+const stage = document.getElementById("stage");
+const put = (cls, parent, html) => { const e = el("div", cls, html); parent.appendChild(e); return e; };
+const sTop = put("st-top", stage,
+  `<span><b>${escHtml(summary.frontendName || "")}</b> › <code>${escHtml(DATA.page || "")}</code> · one load at the LCP p75 · ` +
+  `${escHtml([summary.browserName, summary.browserVersion].filter(Boolean).join(" "))}</span><span class="st-chapter"></span>`);
+const sChapter = sTop.querySelector(".st-chapter");
+const sWf = put("st-wf", stage);
+const sHead = put("st-head", sWf);
+const COLHD = [["Resource", 14], ["Type", 386], ["Duration", 442]].map(([t, x]) => { const c = put("st-colhd", sHead, t); c.style.left = x + "px"; return c; });
+const sBadge = put("st-badge", sWf);
+const TICKS = Array.from({ length: 14 }, () => ({ lbl: put("st-tick", sHead), ln: put("st-tline", sWf) }));
+const sRows = put("st-rows", sWf);
+const ROWS = T_REQ.map((q) => {
+  const row = put("st-row", sRows), hl = put("hl", row);
+  const err = q.r.hasFailed || q.r.hasCspViolation, { dark } = resourceColors(q.r);
+  const lbl = put("st-lbl", row, `<span>${escHtml(tourLabel(q.r))}</span>`);
+  const typ = put("st-typ", row, escHtml(resourceLabel(q.r)));
+  typ.style.color = err ? "var(--critical)" : `color-mix(in srgb, ${dark} 55%, var(--dt-text-primary))`;
+  const dur = put("st-dur", row, escHtml(formatMs(q.r.durationMs)));
+  const tl = put("st-tl", row);
+  const ghost = q.i === LCP_I && SCEN.today ? put("st-ghost", tl) : null;
+  const bars = tourSegments(q.r, q.s, true).map((sg) => {
+    const b = put("st-bar" + (sg.stall ? " stall" : ""), tl);
+    if (sg.bg) b.style.background = sg.bg;
+    if (sg.ring) b.style.boxShadow = `inset 0 0 0 1px ${sg.ring}`;
+    return { ...sg, el: b };
+  });
+  const tag = put("st-tag", tl);
+  return { q, row, hl, lbl, typ, dur, tl, ghost, bars, tag, end: Math.max(...bars.map((b) => b.b)), curEnd: 0, cy: 0 };
+});
+const sOvl = put("st-ovl", sWf);
+const LTS = T_LT.map((lt) => ({ lt, d: put("st-lt", sOvl), d2: put("st-lt st-lt-split", sOvl) }));
+const sMhd = put("st-mhd", sWf);
+const sWasLine = put("st-mline st-was", sOvl), sWasChip = put("st-chip st-was", sMhd);
+if (TARGET_I && BASE != null) T_MARKERS.push({ key: "target", label: TOUR.target.label || "Content", valueMs: BASE, color: "#4d51d7" });
+T_MARKERS.sort((a, b) => a.valueMs - b.valueMs);
+const MKS = T_MARKERS.map((m) => {
+  const line = put("st-mline", sOvl), chip = put("st-chip", sMhd);
+  line.style.background = m.color; chip.style.background = phaseChip(m.color);
+  return { m, line, chip };
+});
+const sPlay = put("st-playhead", sOvl), sPtime = put("st-ptime", sMhd);
+const sLane = put("st-lane", sWf);
+const SPANS = [0, 1].map(() => ({ box: put("st-span", sLane), lbl: put("st-span-l", sLane) }));
+const sCmp = put("st-cmp", stage);
+const sCline = put("st-cline", stage), sCdot = put("st-cdot", stage), sCall = put("st-callout", stage);
+const sCap = put("st-cap", stage,
+  `<div class="st-cap-text"><div class="st-title"></div><div class="st-body"></div><div class="st-note"></div></div>` +
+  `<div class="st-stat"><div class="st-stat-v"></div><div class="st-stat-l"></div></div>`);
+const sTitle = sCap.querySelector(".st-title"), sBody = sCap.querySelector(".st-body"), sNote = sCap.querySelector(".st-note");
+const sStat = sCap.querySelector(".st-stat"), sStatV = sCap.querySelector(".st-stat-v"), sStatL = sCap.querySelector(".st-stat-l");
+const sVeil = put("st-veil", stage), sCard = put("st-card", stage);
+const sProg = put("st-progress", stage);
+
+const TONES = { good: "var(--good)", warning: "var(--warning)", critical: "var(--critical)", none: "var(--text-subdued)" };
+function fmtCount(v, unit, final) {
+  if (unit === "ms") return final != null ? formatMs(final) : v >= 1000 ? (v / 1000).toFixed(2) + " s" : Math.round(v) + " ms";
+  if (unit === "bytes") return formatBytes(Math.round(final ?? v));
+  if (unit === "%") return Math.round(final ?? v) + "%";
+  return Math.round(final ?? v).toLocaleString() + (unit ? " " + unit : "");
+}
+// Progress of this beat's fix: 0 = before, 1 = fixed. A fix undoes itself at
+// the end of its beat unless the next beat stacks on it.
+function fixAt(B, p) {
+  if (B.kind !== "whatif" || !SCEN[B.id]) return 0;
+  const keep = BEATS[B.k + 1] && BEATS[B.k + 1].from === B.id;
+  return ease(ramp(p, FIX_A, FIX_B)) * (keep ? 1 : 1 - ease(ramp(p, B.dur - 0.7, B.dur)));
+}
+function statShow(B, p) {
+  const st = B.stat;
+  if (st.value === "est" && SCEN[B.id]) {
+    const S = SCEN[B.id], k = ease(ramp(p, FIX_A, FIX_B));
+    return fmtCount(lerp(lcpOf(S.from), S.est, k), "ms", k >= 1 ? r10(S.est) : null);
+  }
+  if (typeof st.value !== "number") return String(st.value);
+  const k = ease(ramp(p, 0.5, 1.6));
+  return fmtCount(st.value * k, st.unit, k >= 1 ? st.value : null);
+}
+function tagText(tag, r) {
+  if (tag === "size") return r.transferSize > 0 ? formatBytes(r.transferSize) : null;
+  if (tag === "duration") return formatMs(r.durationMs);
+  // compression: transfer vs decoded body; wait: server time to first byte; stall: queued before sending
+  if (tag === "compression") {
+    const t = r.transferSize, d = r.decodedBodySize;
+    if (!(t > 0 && d > 0)) return null;
+    return t >= d * 0.95 ? `${formatBytes(d)} · uncompressed` : `${formatBytes(t)} (${formatBytes(d)} unzipped)`;
+  }
+  if (tag === "wait") return r.responseStartNs != null && r.requestStartNs != null ? `waits ${formatMs((r.responseStartNs - r.requestStartNs) / 1e6)}` : null;
+  if (tag === "stall") return r.requestStartNs != null && r.requestStartNs - (r.fetchStartNs ?? 0) >= 5e6 ? `queued ${formatMs((r.requestStartNs - (r.fetchStartNs ?? 0)) / 1e6)}` : null;
+  return null;
+}
+// Compare beat: one LCP bar per scenario, on an axis from 0 to today's LCP.
+const CMP_X = 380, CMP_W = 1504 - CMP_X - 200;
+function setBeatContent(B) {
+  sChapter.textContent = `${B.k + 1} / ${BEATS.length} · ${B.chapter || tPlain(B.title)}`;
+  const card = B.kind === "intro" || B.kind === "outro";
+  sCap.style.display = card ? "none" : "";
+  sTitle.innerHTML = tInline(B.title, B);
+  sBody.innerHTML = tInline(B.body, B);
+  sNote.innerHTML = B.note ? `<span class="st-est">Estimate</span>${tInline(B.note, B)}` : "";
+  sNote.style.display = B.note ? "" : "none";
+  sStat.style.display = B.stat ? "" : "none";
+  if (B.stat) { sStatL.innerHTML = tInline(B.stat.label, B); sStat.style.setProperty("--st-tone", TONES[B.stat.tone] || "var(--dt-primary)"); }
+  sCard.innerHTML = !card ? "" :
+    `<div class="st-card-k">${tInline(B.kicker, B)}</div><div class="st-card-t">${tInline(B.title, B)}</div>` +
+    (B.points ? `<ol class="st-points">${B.points.map((p, j) => `<li><span class="n">${j + 1}</span><span>${tInline(p, B)}</span></li>`).join("")}</ol>` : "") +
+    (B.body ? `<div class="st-card-s">${tInline(B.body, B)}</div>` : "");
+  sCall.innerHTML = B.callout ? tInline(B.callout.text, B) : "";
+  for (const R of ROWS) {
+    const txt = B.tag && B.focus.includes(R.q.i)
+      ? (Array.isArray(B.tag) ? B.tag : [tagText(B.tag, R.q.r)]).filter(Boolean).join(" · ") : "";
+    R.tag.textContent = txt;
+    R.tag.className = "st-tag" + (B.tagTone === "critical" ? " crit" : "");
+  }
+  SPANS.forEach((S, j) => { const sp = (B.spans || [])[j]; S.lbl.innerHTML = sp ? tInline(sp.label, B) : ""; });
+  sWasChip.textContent = `was ${formatMs(r10(BASE))}`;
+  sCmp.innerHTML = "";
+  if (B.kind === "compare") {
+    const ids = (B.scenarios || []).filter((id) => SCEN[id]);
+    const fcpX = CMP_X + ((summary.fcpMs ?? 0) / (BASE * 1.05)) * CMP_W;
+    sCmp.innerHTML = `<div class="st-cmp-h">${tInline(B.header || "LCP in this load, today and per opportunity", B)}</div>` +
+      ids.map((id) => {
+        const S = SCEN[id], today = id === "today";
+        const value = today ? formatMs(r10(BASE)) : "≈ " + formatMs(r10(S.est));
+        const saved = today ? "measured" : `${formatMs(r10(BASE - S.est))} sooner`;
+        return `<div class="st-cmp-row${today ? " today" : ""}"><div class="st-cmp-l">${tInline(S.label, B)}</div>` +
+          `<div class="st-cmp-bar"></div><div class="st-cmp-v"><b>${escHtml(value)}</b><span>${escHtml(saved)}</span></div></div>`;
+      }).join("") +
+      (summary.fcpMs && !TARGET_I ? `<div class="st-cmp-floor" style="left:${fcpX}px"><span>First paint ${escHtml(formatMs(summary.fcpMs))}: the floor</span></div>` : "");
+  }
+}
+
+let lastBeat = -1;
+function seek(t) {
+  t = clamp(t, 0, T_DUR);
+  let k = BEATS.findIndex((b) => t < b.t0 + b.dur);
+  if (k < 0) k = BEATS.length - 1;
+  const B = BEATS[k], A = BEATS[Math.max(0, k - 1)], p = t - B.t0;
+  if (k !== lastBeat) { setBeatContent(B); lastBeat = k; }
+  const mix = k === 0 ? 1 : ease(ramp(p, 0, MOVE));
+  const fadeOut = k === BEATS.length - 1 ? 0 : ramp(p, B.dur - 0.35, B.dur);
+  const shown = (a, b) => ease(ramp(p, a, b)) * (1 - fadeOut);   // this beat's own overlays
+  const w0 = lerp(A.w0, B.w0, mix), w1 = lerp(A.w1, B.w1, mix);
+  const rowH = lerp(A.rowH, B.rowH, mix), top = lerp(A.top, B.top, mix);
+  const tlX = lerp(A.labelW, B.labelW, mix), tlW = WF_W - tlX, colOp = ramp(tlX, 300, LABEL_W);
+  const xOf = (ms) => ((ms - w0) / (w1 - w0)) * tlW;
+  const ph = playheadAt(t);
+  const S = B.kind === "whatif" ? SCEN[B.id] : null, S0 = S ? SCEN[S.from] : null;
+  const fx = fixAt(B, p);                                              // 0 = before, 1 = fixed
+  sOvl.style.left = sMhd.style.left = sLane.style.left = tlX + "px";
+  for (const c of COLHD) c.style.opacity = colOp;
+
+  // Time axis for the current window.
+  const span = w1 - w0;
+  const step = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find((s) => span / s <= 8) || 20000;
+  let n = 0;
+  for (let v = Math.ceil(w0 / step) * step; v < w1 && n < TICKS.length; v += step, n++) {
+    const x = tlX + xOf(v), T = TICKS[n];
+    T.lbl.style.display = T.ln.style.display = "";
+    T.lbl.style.left = x + "px"; T.ln.style.left = x + "px";
+    T.lbl.textContent = v === 0 ? "0 ms" : formatMs(v);
+  }
+  for (; n < TICKS.length; n++) TICKS[n].lbl.style.display = TICKS[n].ln.style.display = "none";
+
+  // Rows: weighted layout from the camera, bars clipped to the playhead.
+  const fs = clamp(rowH * 0.52, 9, 22), lblOp = ramp(rowH, 11, 15);
+  let cum = 0;
+  for (const R of ROWS) {
+    const i = R.q.i, wi = lerp(A.w[i], B.w[i], mix), h = wi * rowH, y = (cum - top) * rowH;
+    cum += wi;
+    R.cy = WF_Y + ROWS_Y + y + h / 2;
+    R.curEnd = R.end;
+    if (h < 0.5 || y > ROWS_H + 2 || y + h < -2) { R.row.style.display = "none"; continue; }
+    const hl = lerp(A.hl[i], B.hl[i], mix);
+    Object.assign(R.row.style, { display: "", top: y + "px", height: h + "px", fontSize: fs + "px",
+      opacity: lerp(A.op[i], B.op[i], mix) * ramp(h, 3, 9) });
+    R.tl.style.left = tlX + "px";
+    R.hl.style.opacity = B.kind === "replay" ? 0 : hl;
+    const textOp = Math.max(lblOp, hl) * colOp;
+    R.lbl.style.opacity = R.typ.style.opacity = textOp;
+    R.dur.style.opacity = textOp * (ph >= R.q.e ? 1 : 0);
+    R.lbl.style.color = hl > 0.5 || (B.w[i] === 1 && B.focus.includes(i)) ? "var(--dt-text-primary)" : "";
+    // In an opportunity beat every row morphs segment by segment from before to fixed.
+    const sa = S && S0.segs[i], sb = S && S.segs[i];
+    const morph = S && sa.length === R.bars.length && sb.length === R.bars.length;
+    R.bars.forEach((s, j) => {
+      let a = s.a, b = s.b;
+      if (morph) { a = lerp(sa[j].a, sb[j].a, fx); b = lerp(sa[j].b, sb[j].b, fx); }
+      if (ph < s.a || (!s.min && Math.min(b, ph) - a < 0.5)) { s.el.style.display = "none"; return; }
+      const xa = xOf(a), xb = xOf(s.min ? a : Math.min(b, ph));
+      Object.assign(s.el.style, { display: "", left: xa + "px", width: Math.max(2, xb - xa) + "px" });
+    });
+    if (morph) R.curEnd = Math.max(...sb.map((g, j) => lerp(sa[j].b, g.b, fx)));
+    if (R.ghost) {
+      const g = S && S.lcpMoved ? (S0.lcpMoved ? 1 : fx) * (1 - fadeOut) : 0;
+      R.ghost.style.display = g > 0 ? "" : "none";
+      if (g > 0) Object.assign(R.ghost.style, { left: xOf(R.q.s) + "px", width: xOf(R.end) - xOf(R.q.s) + "px", opacity: g });
+    }
+    const tagOn = R.tag.textContent && ph >= R.q.e ? shown(0.8, 1.3) : 0;
+    R.tag.style.display = tagOn > 0 ? "" : "none";
+    if (tagOn > 0) {
+      R.tag.style.opacity = tagOn;
+      R.tag.style.fontSize = clamp(rowH * 0.42, 11, 18) + "px";
+      const want = xOf(R.curEnd) + 10, wTag = R.tag.offsetWidth;
+      R.tag.style.left = (want + wTag > tlW - 6 ? Math.max(4, xOf(R.bars[0].a) - wTag - 10) : want) + "px";
+    }
+  }
+
+  // Long-task bands; a fix that breaks them up crossfades each into chunks.
+  const ltE = lerp(A.lt, B.lt, mix);
+  const split = S && S.model.splitLongTasks ? (S0.model.splitLongTasks ? 1 : fx) : 0;
+  for (const { lt, d, d2 } of LTS) {
+    const Wt = (v) => (S ? lerp(S0.W(v), S.W(v), fx) : v);
+    const a = Wt(lt.startMs), b = Wt(Math.min(lt.startMs + lt.durationMs, ph));
+    if (b <= a) { d.style.display = d2.style.display = "none"; continue; }
+    const geo = { left: xOf(a) + "px", width: Math.max(2, xOf(b) - xOf(a)) + "px" };
+    const o = 0.08 + 0.16 * ltE;
+    Object.assign(d.style, { display: "", ...geo, opacity: o * (1 - split) });
+    Object.assign(d2.style, { display: split > 0 ? "" : "none", ...geo, opacity: (o + 0.25) * split });
+  }
+
+  // Phase markers: drop in as the playhead passes; neighbours share a chip.
+  // In a fix beat LCP slides to the estimate and leaves a dashed "was" line.
+  let lead = null, leadX = -1e9;
+  for (const M of MKS) {
+    const mv = (X) => M.m.key === (TARGET_I ? "target" : "lcp") ? lcpOf(X.id) : M.m.key === "fcp" || (M.m.key === "fp" && Math.abs(M.m.valueMs - (FCP_NOW ?? -9)) < 1)
+      ? (X.id === "today" ? M.m.valueMs : X.fcp) : X.W(M.m.valueMs - (M.m.key === "fp" ? X.gain : 0));
+    const v = S ? lerp(mv(S0), mv(S), fx) : M.m.valueMs, moving = S && Math.abs(v - M.m.valueMs) > 1;
+    const x = xOf(v), on = ph >= M.m.valueMs && x >= -2 && x <= tlW + 2;
+    M.line.style.display = M.chip.style.display = on ? "" : "none";
+    if (!on) continue;
+    const emph = lerp(A.mk.has(M.m.key) ? 1 : 0, B.mk.has(M.m.key) ? 1 : 0, mix);
+    Object.assign(M.line.style, { left: x - 1 - emph + "px", width: 2 + 2 * emph + "px", opacity: 0.7 + 0.3 * emph });
+    const estd = moving;
+    const label = emph > 0.5 ? `${M.m.label} ${estd ? "≈ " + formatMs(r10(v)) : formatMs(v)}` : M.m.label;
+    if (lead && x - leadX < 56) { lead.labels.push(label); M.chip.style.display = "none"; continue; }
+    lead = M; leadX = x; M.labels = [label];
+    const pop = popIn(ramp(t, crossAt(M.m.valueMs), crossAt(M.m.valueMs) + 0.45));
+    M.x = x;
+    Object.assign(M.chip.style, { transform: `translateX(-50%) scale(${pop * (1 + 0.12 * emph)})` });
+  }
+  for (const M of MKS) if (M.labels && M.chip.style.display !== "none") {
+    M.chip.textContent = M.labels.join(" · "); M.labels = null;
+    const hw = M.chip.offsetWidth / 2 + 2;
+    M.chip.style.left = clamp(M.x, hw, Math.max(hw, tlW - hw)) + "px";
+  }
+  const wasOn = S ? (S0.id !== "today" ? 1 : fx) * (1 - fadeOut) : 0;
+  sWasLine.style.display = sWasChip.style.display = wasOn > 0.02 ? "" : "none";
+  if (wasOn > 0.02) {
+    const x = xOf(BASE);
+    Object.assign(sWasLine.style, { left: x - 1 + "px", opacity: wasOn });
+    const right = x + sWasChip.offsetWidth + 8 < tlW;
+    Object.assign(sWasChip.style, { left: x + (right ? 6 : -6) + "px", opacity: wasOn, transform: right ? "none" : "translateX(-100%)" });
+  }
+  // Before / if-fixed badge over the name column.
+  const bOn = S ? shown(0.2, 0.6) : 0;
+  sBadge.style.display = bOn ? "" : "none";
+  if (bOn) {
+    sBadge.style.opacity = bOn;
+    sBadge.textContent = fx < 0.5 ? (S0.id === "today" ? "Today" : S0.label) : `Opportunity · ${tPlain(S.label)}`;
+    sBadge.classList.toggle("fixed", fx >= 0.5);
+  }
+
+  // Replay playhead.
+  const playOn = REPLAY && t > RP_A && t < RP_B + 0.4;
+  sPlay.style.display = sPtime.style.display = playOn ? "" : "none";
+  if (playOn) {
+    const x = xOf(ph);
+    sPlay.style.left = x - 1 + "px"; sPtime.style.left = x + "px";
+    sPtime.style.opacity = 1 - ramp(t, RP_B, RP_B + 0.4);
+    sPtime.textContent = ph >= 1000 ? (ph / 1000).toFixed(2) + " s" : Math.round(ph) + " ms";
+  }
+
+  // Annotation spans in the lane under the rows (`at` delays one within its beat).
+  SPANS.forEach((Sp, j) => {
+    const sp = (B.spans || [])[j], at = sp && sp.at != null ? sp.at : 0.8;
+    const o = sp ? shown(at, at + 0.5) : 0;
+    Sp.box.style.display = Sp.lbl.style.display = o > 0 ? "" : "none";
+    if (!o) return;
+    const xa = xOf(spanMs(sp.from, B)), xb = xOf(spanMs(sp.to, B)), grow = ease(ramp(p, at, at + 0.9));
+    const tone = TONES[sp.tone] || "var(--critical)";
+    Object.assign(Sp.box.style, { left: xa + "px", width: Math.max(2, (xb - xa) * grow) + "px", opacity: o, borderColor: tone });
+    Object.assign(Sp.lbl.style, { left: clamp((xa + xb) / 2, 140, tlW - 140) + "px", opacity: o * ramp(p, at + 0.5, at + 1.0), color: tone });
+  });
+
+  // Callout pinned to the end of the first matching row's bar, above or below
+  // it, whichever covers fewer of the beat's focus rows.
+  const co = B.callout ? tourMatch(B.callout.where)[0] : undefined;
+  const cOn = co != null ? shown(1.0, 1.5) : 0;
+  sCall.style.display = sCline.style.display = sCdot.style.display = cOn > 0 ? "" : "none";
+  if (cOn > 0) {
+    const R = ROWS[co];
+    const ax = WF_X + tlX + xOf(R.curEnd), ay = R.cy;
+    const bw = 400, bh = sCall.offsetHeight;
+    const right = ax + 90 + bw <= WF_X + WF_W - 16;
+    const bx = right ? ax + 90 : ax - 90 - bw;
+    const yMin = WF_Y + 56, yMax = WF_Y + 560 - bh - 56;
+    const covered = (yy) => B.focus.filter((i) => ROWS[i].cy > yy - 4 && ROWS[i].cy < yy + bh + 4).length;
+    const above = clamp(ay - bh - 40, yMin, yMax), below = clamp(ay + 40, yMin, yMax);
+    const by = covered(below) < covered(above) ? below : above;
+    const cx = right ? bx : bx + bw, cy = by + bh / 2;
+    Object.assign(sCall.style, { left: bx + "px", top: by + "px", opacity: cOn, transform: `translateY(${(1 - cOn) * 10}px)` });
+    Object.assign(sCdot.style, { left: ax + "px", top: ay + "px", opacity: cOn });
+    const len = Math.hypot(cx - ax, cy - ay) * ease(ramp(p, 1.0, 1.4));
+    Object.assign(sCline.style, { left: ax + "px", top: ay - 1 + "px", width: len + "px", opacity: cOn,
+      transform: `rotate(${Math.atan2(cy - ay, cx - ax)}rad)` });
+  }
+
+  // Compare chart over the waterfall: today's bar first, then each fix in turn.
+  const cmpOn = B.kind === "compare" ? ease(ramp(p, 0, 0.6)) * (1 - fadeOut) : 0;
+  sCmp.style.display = cmpOn > 0 ? "" : "none";
+  if (cmpOn > 0) {
+    sCmp.style.opacity = cmpOn;
+    const full = CMP_W / (BASE * 1.05);
+    sCmp.querySelectorAll(".st-cmp-row").forEach((row, j) => {
+      const id = (B.scenarios || []).filter((x) => SCEN[x])[j], today = id === "today";
+      const g = ease(ramp(p, today ? 0.5 : 1.3 + (j - 1) * 0.9, today ? 1.2 : 2.1 + (j - 1) * 0.9));
+      const w = today ? BASE * full * g : lerp(BASE, SCEN[id].est, g) * full;
+      const vis = today ? 1 : ease(ramp(p, 1.1 + (j - 1) * 0.9, 1.5 + (j - 1) * 0.9));
+      row.style.opacity = vis;
+      row.querySelector(".st-cmp-bar").style.width = w + "px";
+      row.querySelector(".st-cmp-v").style.left = CMP_X + w + 16 + "px";
+      row.querySelector(".st-cmp-v").style.opacity = today ? ramp(p, 1.0, 1.3) : ramp(g, 0.8, 1);
+    });
+  }
+
+  // Caption + stat.
+  const ci = shown(0.25, 0.8);
+  sCap.style.opacity = ci;
+  sCap.style.transform = `translateY(${(1 - ci) * 16}px)`;
+  if (B.stat) sStatV.textContent = statShow(B, p);
+
+  // Title card (intro) and summary card (outro) over a veil.
+  let veil = 0;
+  if (B.kind === "intro") veil = 1 - ramp(p, B.dur - 0.7, B.dur);
+  if (B.kind === "outro") veil = ease(ramp(p, 0.1, 0.9));
+  sVeil.style.opacity = veil; sCard.style.opacity = veil;
+  sVeil.style.display = sCard.style.display = veil > 0 ? "" : "none";
+  if (B.kind === "outro") sCard.querySelectorAll(".st-points li").forEach((li, j) => {
+    const o = ease(ramp(p, 0.9 + j * 0.8, 1.4 + j * 0.8));
+    li.style.opacity = o; li.style.transform = `translateY(${(1 - o) * 14}px)`;
+  });
+  sProg.style.width = (t / T_DUR) * VW + "px";
+}
+window.VIDEO = { w: VW, h: VH, duration: T_DUR };
+window.seek = seek;
+
+// ── Player ──
+const $ = (id) => document.getElementById(id);
+const tBtn = $("tour-play"), tScrub = $("tour-scrub"), tTime = $("tour-time"), tPoster = $("tour-poster");
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let tNow = 0, tPlaying = false, tClock0 = 0, tFrom = 0, tRaf = 0;
+const chapterBtns = BEATS.map((B) => {
+  const li = el("li"), b = el("button", "", tInline(B.chapter || tPlain(B.title), B));
+  b.type = "button";
+  b.addEventListener("click", () => { tourRender(B.t0 + (tPlaying ? 0.001 : 1.8)); if (tPlaying) tourPlay(); });
+  li.appendChild(b); $("tour-chapters").appendChild(li);
+  $("tour-transcript").appendChild(el("li", "", tInline([B.title, B.body, B.note, ...(B.points || [])].filter(Boolean).join(" — "), B)));
+  return b;
+});
+function tourRender(t) {
+  tNow = clamp(t, 0, T_DUR);
+  seek(tNow);
+  tScrub.value = Math.round((tNow / T_DUR) * 1000);
+  tTime.textContent = `${mmss(tNow)} / ${mmss(T_DUR)}`;
+  chapterBtns.forEach((b, k) => b.setAttribute("aria-current", String(k === lastBeat)));
+  tPoster.hidden = tPlaying || tNow > 0;
+}
+function tourFrame() {
+  if (!tPlaying) return;
+  const t = tFrom + (performance.now() - tClock0) / 1000;
+  if (t >= T_DUR) { tourRender(T_DUR); tourPause(); return; }
+  tourRender(t);
+  tRaf = requestAnimationFrame(tourFrame);
+}
+function tourPlay() {
+  if (tNow >= T_DUR) tNow = 0;
+  tPlaying = true; tFrom = tNow; tClock0 = performance.now();
+  tBtn.textContent = "❚❚ Pause"; tPoster.hidden = true;
+  cancelAnimationFrame(tRaf); tRaf = requestAnimationFrame(tourFrame);
+}
+function tourPause() {
+  tPlaying = false; cancelAnimationFrame(tRaf);
+  tBtn.textContent = tNow >= T_DUR ? "↻ Replay" : "▶ Play";
+}
+function tourFit() { const w = $("tour-frame").clientWidth; if (w) stage.style.transform = `scale(${w / VW})`; }
+tBtn.addEventListener("click", () => (tPlaying ? tourPause() : tourPlay()));
+tPoster.addEventListener("click", tourPlay);
+tScrub.addEventListener("input", () => { tourPause(); tourRender((tScrub.value / 1000) * T_DUR); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== " " || $("tab-tour").hidden || e.target.closest("button, input")) return;
+  e.preventDefault(); tPlaying ? tourPause() : tourPlay();
+});
+new ResizeObserver(tourFit).observe($("tour-frame"));
+$("tour-note").textContent = `The tour replays the same single load as the Waterfall tab (${N_REQ} requests). ` +
+  `Page-wide figures in the captions cover ${DATA.loadCount == null ? "all" : Math.round(DATA.loadCount).toLocaleString()} loads. Space plays and pauses.`;
+tourRender(0);
+// ?tab=tour opens straight on the tour (local preview and MP4 capture).
+if (/[?&]tab=tour/.test(location.search)) showTab("tour");
+if (location.hash === "#check") {
+  const c = document.createElement("script"); c.type = "application/json"; c.id = "tour-check";
+  c.textContent = JSON.stringify({ resid: Math.round(RESID), floor: Math.round(FLOOR), rbEnd: Math.round(RB_END), base: Math.round(BASE),
+    lcp: LCP_NOW, target: TOUR.target ? TOUR.target.label : null, duration: T_DUR,
+    scenarios: Object.values(SCEN).map((S) => ({ id: S.id, label: S.label, est: Math.round(S.est), saved: Math.round(BASE - S.est) })) });
+  document.body.appendChild(c);
+}</script>
+</body>
+</html>

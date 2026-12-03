@@ -1,0 +1,7 @@
+{
+ "context": "demo live",
+ "frontend": "Astroshop",
+ "page": "/",
+ "timeframe": "now()-7d",
+ "timeframeLabel": "Last 7 days"
+}

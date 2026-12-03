@@ -1,0 +1,83 @@
+// One real-user hard navigation near the page's LCP p75, for the waterfall.
+// Every subquery is filtered to the page: frontend-wide ones exceed Grail's
+// join size limit (JOIN_RIGHT_TABLE_SIZE) on busy frontends, and on framed
+// pages the filter keeps other frames' page summaries out of the join.
+fetch user.events, from: {{.timeframe}}
+| filter frontend.name == "{{.frontend}}"
+| filter page.detected_name == "{{.page}}"
+| filter characteristics.has_user_action == true
+| filter user_action.type == "hard_navigation"
+| filter browser.name == "{{.browser}}"
+| filter dt.rum.user_type == "real_user"
+| filterOut user_action.complete_reason == "timeout"
+| filter lcp.status == "reported"
+| fieldsAdd lcp_ms = toDouble(coalesce(lcp.render_time, lcp.start_time))
+| filter lcp_ms >= {{.low_bound}} AND lcp_ms <= {{.high_bound}}
+// Chromium before 107 has no renderBlockingStatus; min_major is 0 for other browsers.
+| fieldsAdd major = toLong(splitString(browser.version, ".")[0])
+| filter coalesce(major, 0) >= {{.min_major}}
+// blob: URLs are unique per load, so they key on the element instead.
+| fieldsAdd lcp_kind = if(isNotNull(lcp.url), "image", else: "text"),
+            lcp_key = if(startsWith(lcp.url, "blob:"), toString(lcp.ui_element.xpath), else: coalesce(lcp.url, toString(lcp.ui_element.xpath), "unknown")),
+            completed = if(user_action.complete_reason == "completed", 1, else: 0)
+| fields user_action.instance_id, view.instance_id, page.instance_id, dt.rum.session.id,
+         browser.version, major, user_action.complete_reason, lcp_ms, lcp_kind, lcp_key, completed
+| join [
+    fetch user.events, from: {{.timeframe}}
+    | filter frontend.name == "{{.frontend}}"
+    | filter page.detected_name == "{{.page}}"
+    | filter characteristics.has_user_action == true
+    | filter user_action.type == "hard_navigation"
+    | filter dt.rum.user_type == "real_user"
+    | filter lcp.status == "reported"
+    | fieldsAdd lcp_kind = if(isNotNull(lcp.url), "image", else: "text")
+    | summarize loads = count(), by: {lcp_kind}
+  ], on: {lcp_kind}, prefix: "kind."
+| join [
+    fetch user.events, from: {{.timeframe}}
+    | filter frontend.name == "{{.frontend}}"
+    | filter page.detected_name == "{{.page}}"
+    | filter characteristics.has_user_action == true
+    | filter user_action.type == "hard_navigation"
+    | filter dt.rum.user_type == "real_user"
+    | filter lcp.status == "reported"
+    | fieldsAdd lcp_key = if(startsWith(lcp.url, "blob:"), toString(lcp.ui_element.xpath), else: coalesce(lcp.url, toString(lcp.ui_element.xpath), "unknown"))
+    | summarize loads = count(), by: {lcp_key}
+  ], on: {lcp_key}, prefix: "element."
+// The page summary shares the hard navigation's page.instance_id; on SPAs its
+// view.instance_id can differ from the action's.
+| join [
+    fetch user.events, from: {{.timeframe}}
+    | filter frontend.name == "{{.frontend}}"
+    | filter page.detected_name == "{{.page}}"
+    | filter characteristics.has_page_summary == true
+    | summarize view = takeFirst(view.instance_id), by: {page.instance_id, dt.rum.session.id}
+  ], on: {page.instance_id, dt.rum.session.id}, prefix: "page_summary."
+// A successful navigation document with real timings: an error page, or a
+// prerendered / back-forward-cache load with zero timings, films the wrong thing.
+// Keyed on the page instance, so requests outside the action count too.
+| join [
+    fetch user.events, from: {{.timeframe}}
+    | filter frontend.name == "{{.frontend}}"
+    | filter page.detected_name == "{{.page}}"
+    | filter characteristics.has_request == true
+    | fieldsAdd nav = performance.initiator_type == "navigation"
+    | summarize requests = count(),
+                navs = countIf(nav),
+                bad_navs = countIf(nav AND (characteristics.has_failed_request == true
+                                            OR toLong(http.response.status_code) >= 400
+                                            OR coalesce(toDouble(performance.response_start), 0) <= 0)),
+                doc_end = max(if(nav, toDouble(performance.response_end))),
+                first = min(if(NOT nav, toDouble(performance.start_time))),
+                by: {page.instance_id, dt.rum.session.id}
+    | filter navs > 0 AND bad_navs == 0
+    // Some loads are missing their early files (nothing captured for seconds after
+    // the document arrived): prefer loads whose first request follows the document.
+    | fieldsAdd gap_ms = (first - doc_end) / 1000000,
+                late = if(coalesce(first - doc_end, 0) > 500000000, 1, else: 0)
+  ], on: {page.instance_id, dt.rum.session.id}, prefix: "requests."
+| fieldsAdd p75_distance = abs(lcp_ms - {{.p75}})
+// Newer versions report more (render-blocking status from Chromium 107).
+// The most common LCP element first, even when its loads have a gap: run-queries says so.
+| sort completed desc, kind.loads desc, element.loads desc, requests.late asc, major desc, p75_distance asc
+| limit 3
