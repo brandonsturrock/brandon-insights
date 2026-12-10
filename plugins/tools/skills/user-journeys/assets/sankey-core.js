@@ -1,4 +1,3 @@
-// sankey-core.js — pure graph logic shared by the HTML template and the build script's self-test.
 // paths: [[sessionCount, [viewIndex, ...]], ...] with consecutive repeats already collapsed.
 // Each session becomes a trace: the ordered node ids it passes through. Links and node values are
 // derived from traces, so hover highlights can count exactly the sessions behind any node or link.
@@ -98,5 +97,39 @@ var SankeyCore = (() => {
     return { n, nodes, links };
   }
 
-  return { buildCommon, buildFunnel, trace, topEntries };
+  function areaVisits(p, pageArea) {
+    const out = [];
+    for (const v of p) if (pageArea[v] !== out[out.length - 1]) out.push(pageArea[v]);
+    return out;
+  }
+
+  const firstVisits = (visits) => [...new Set(visits)];
+
+  function movement(sessions) {
+    const entry = new Map(), exit = new Map(), moves = new Map(), visits = new Map();
+    for (const { n, av } of sessions) {
+      add(entry, av[0], n);
+      add(exit, av[av.length - 1], n);
+      av.forEach((a, i) => { add(visits, a, n); if (i) add(moves, av[i - 1] + ">" + a, n); });
+    }
+    return { entry, exit, moves, visits };
+  }
+
+  function patterns(sessions) {
+    const out = new Map();
+    for (const s of sessions) {
+      if (!out.has(s.pat)) out.set(s.pat, { key: s.pat, areas: firstVisits(s.av), n: 0, loops: 0 });
+      const g = out.get(s.pat);
+      g.n += s.n;
+      if (s.av.length > g.areas.length) g.loops += s.n;
+    }
+    return [...out.values()].sort((a, b) => b.n - a.n);
+  }
+
+  const sessionsOf = (paths, pageArea) => paths.map(([n, p]) => {
+    const av = areaVisits(p, pageArea);
+    return { n, p, av, pat: firstVisits(av).join(",") };
+  });
+
+  return { buildCommon, buildFunnel, trace, topEntries, areaVisits, firstVisits, movement, patterns, sessionsOf };
 })();

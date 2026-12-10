@@ -32,6 +32,31 @@
     .step-row:hover { background: rgba(255,255,255,0.06); }
     .step-label { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
     .step-pct { font-size: 11px; font-weight: 600; flex-shrink: 0; }
+    section h2, .breakdown h2 { font-size: 15px; color: #e4e8ee; font-weight: 600; margin: 36px 0 4px; }
+    .lede { font-size: 12px; color: #8a9ab0; margin-bottom: 12px; max-width: 900px; line-height: 1.5; }
+    .kpis { display: flex; gap: 40px; flex-wrap: wrap; margin: 20px 0 8px; }
+    .kpi .v { font-size: 26px; font-weight: 700; color: #fff; }
+    .kpi .l { font-size: 12px; color: #8a9ab0; max-width: 220px; }
+    table.grid { border-collapse: collapse; font-size: 12px; }
+    table.grid th, table.grid td { padding: 5px 8px; border: 1px solid #1a1f2e; white-space: nowrap; }
+    table.grid thead th { color: #8a9ab0; font-weight: 500; vertical-align: bottom; text-align: center; white-space: normal; max-width: 84px; }
+    table.grid th.row { text-align: left; font-weight: 500; color: #c8d0d8; cursor: pointer; }
+    table.grid th.row .c { color: #6b7686; font-weight: 400; margin-left: 6px; }
+    table.grid td.cell { text-align: right; cursor: pointer; min-width: 52px; }
+    table.grid td.self { background: rgba(255,255,255,0.02); }
+    table.grid .sel { outline: 2px solid #f0c674; outline-offset: -2px; }
+    .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; }
+    .patterns td { border-bottom: 1px solid rgba(255,255,255,0.05); padding: 6px 10px; font-size: 12px; }
+    .patterns tr.p { cursor: pointer; }
+    .patterns tr.p:hover { background: rgba(255,255,255,0.05); }
+    .patterns th { font-size: 11px; color: #8a9ab0; font-weight: 500; text-align: left; padding: 4px 10px; }
+    .patterns .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .patterns .arrow { color: #6b7686; margin: 0 6px; }
+    .bar { display: inline-block; height: 8px; background: #2A9BC7; border-radius: 1px; vertical-align: middle; margin-right: 8px; }
+    button.link { background: none; border: 0; color: #7fb8e0; cursor: pointer; font-size: 12px; padding: 6px 0; }
+    .filter { font-size: 13px; color: #f0c674; margin: 4px 0 10px; }
+    .areas td { vertical-align: top; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 12px; }
+    .areas td.pages { color: #8a9ab0; line-height: 1.6; white-space: normal; }
     .meta { margin-top: 24px; font-size: 12px; color: #666; line-height: 1.6; }
     #hover-info { display: none; position: fixed; top: 24px; right: 32px; width: 320px; background: rgba(20,24,38,0.95); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 12px 16px; font-size: 12px; color: #c8d0d8; z-index: 10; pointer-events: none; }
     #hover-info .k { font-size: 11px; color: #8a9ab0; }
@@ -47,10 +72,27 @@
   <h1 id="title"></h1>
   <div class="subtitle" id="subtitle"></div>
   <div class="notice" id="notice" hidden></div>
+  <section id="overview" hidden>
+    <div class="kpis" id="kpis"></div>
+    <h2>Where users go next</h2>
+    <p class="lede" id="matrix-lede"></p>
+    <div class="chart-container" id="matrix"></div>
+    <h2>Movement patterns</h2>
+    <p class="lede">The areas each session reached, in the order it first reached them. Coming back to an area already visited is not a new step; the Returned column counts those sessions. Click a pattern to see its sessions below.</p>
+    <div class="controls" id="pattern-controls"></div>
+    <div id="patterns"></div>
+    <h2>Session flow</h2>
+  </section>
+  <div class="filter" id="filter" hidden></div>
   <div class="controls" id="controls"></div>
   <div class="legend" id="legend"></div>
   <div class="chart-container"><svg id="sankey"></svg></div>
   <div class="breakdown"><h2>Step breakdown</h2><div class="steps" id="breakdown"></div></div>
+  <section id="appendix" hidden>
+    <h2>How pages were grouped into areas</h2>
+    <p class="lede" id="areas-lede"></p>
+    <div id="areas"></div>
+  </section>
   <div class="meta" id="meta"></div>
   <div id="hover-info"></div>
   <script>
@@ -70,15 +112,30 @@
   const RANK = { view: 0, other: 1, drop: 2, exit: 3, cont: 4 };
   const common = D.mode === "common";
   const S = D.stats;
-  const state = { depth: D.maxDepth, top: D.top, strict: D.funnelMatch === "strict", multi: false };
-  const bounces = D.paths.reduce((t, [n, p]) => t + (p.length === 1 ? n : 0), 0);
+  const state = { depth: D.maxDepth, top: D.top, strict: D.funnelMatch === "strict", multi: common, level: "area", filter: null, patternRows: 15, singleArea: false };
   let G, pinned = null, viewColor = new Map(), nodeById = new Map(), linkEls = [], nodeEls = new Map(), traceG;
 
-  $("title").textContent = common ? "Session Path Analysis" : "Journey Analysis";
+  const AREAS = common ? D.areas.map((a) => a.label) : [];
+  const SESS = common ? SankeyCore.sessionsOf(D.paths, D.pageArea) : [];
+  const sumN = (ss) => ss.reduce((t, x) => t + x.n, 0);
+  const areaColor = (i) => (AREAS[i] === "Other" ? FIXED.other : PALETTE[i] || FIXED.tail);
+  const swatch = (i) => { const sw = html("span", "swatch"); sw.style.background = areaColor(i); return sw; };
+  const filtered = () => (state.filter ? SESS.filter(state.filter.test) : SESS);
+  function setFilter(f) {
+    state.filter = state.filter && f && state.filter.key === f.key ? null : f;
+    state.patternRows = 15;
+    drawMatrixSelection();
+    drawPatterns();
+    render();
+    if (state.filter) $("filter").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("title").textContent = common ? "How users move through the app" : "Journey Analysis";
   $("subtitle").textContent = [D.app, D.timeRange].filter(Boolean).join(" · ") + (common ? "" : " · " + D.funnelSteps.join(" → "));
   $("meta").textContent =
     `${fmt(S.sessions)} sessions with navigation · ${fmt(S.navigations)} page views (${S.sessions ? (S.navigations / S.sessions).toFixed(1) : 0} per session) · ` +
     `${fmt(S.collapsed)} immediate repeat views collapsed · longest path ${fmt(S.longest)} pages · ` +
+    (S.truncated ? `${fmt(S.truncated)} sessions longer than ${S.pathCap} pages cut at ${S.pathCap} · ` : "") +
     `${fmt(S.distinct)} distinct pages` + (S.normalized && S.distinctRaw !== S.distinct ? ` (${fmt(S.distinctRaw)} before grouping IDs)` : "") +
     ` · Generated ${D.generatedAt}`;
 
@@ -95,18 +152,21 @@
     l.append(s); return l;
   }
   const controls = $("controls");
+  let perStep, multiText;
   if (common) {
+    perStep = select("Pages per step", [3, 4, 5, 6, 8, 10, 12, 15].map((n) => [n, n]), state.top, (v) => (state.top = +v));
+    const l = html("label"), c = document.createElement("input");
+    c.type = "checkbox";
+    c.checked = state.multi;
+    c.onchange = () => { state.multi = c.checked; render(); };
+    multiText = document.createTextNode("");
+    l.append(c, multiText);
     controls.append(
-      select("Pages per step", [3, 4, 5, 6, 8, 10, 12, 15].map((n) => [n, n]), state.top, (v) => (state.top = +v)),
-      select("Steps", [3, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, n]), state.depth, (v) => (state.depth = +v))
+      select("Show", [["area", "Areas"], ["page", "Pages"]], state.level, (v) => (state.level = v)),
+      perStep,
+      select("Steps", [3, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, n]), state.depth, (v) => (state.depth = +v)),
+      l
     );
-    if (bounces) {
-      const l = html("label"), c = document.createElement("input");
-      c.type = "checkbox";
-      c.onchange = () => { state.multi = c.checked; render(); };
-      l.append(c, ` Hide single-page sessions (${fmt(bounces)}, ${pct(bounces, S.sessions)})`);
-      controls.append(l);
-    }
   } else {
     controls.append(select("Step matching", [["ordered", "In order, detours allowed"], ["strict", "Each step immediately next"]], D.funnelMatch, (v) => (state.strict = v === "strict")));
   }
@@ -117,11 +177,14 @@
     L.innerHTML = "";
     const add = (b, t) => { L.append(html("b", null, b), document.createTextNode(" " + t + " ")); };
     if (common) {
-      add("Columns:", `the 1st, 2nd, … distinct page of each session (an immediate repeat of the same page is one step).`);
-      add("Percentages:", state.multi ? `share of the ${fmt(G.total)} sessions with 2+ pages (${fmt(bounces)} single-page sessions hidden).` : `share of all ${fmt(G.total)} sessions.`);
-      add("Other:", `pages outside the top ${state.top} for that step.`);
-      add("Exit:", "session ended after the previous page.");
-      add("Continues:", `session had more than ${state.depth} pages.`);
+      const unit = state.level === "area" ? "area" : "page";
+      add("Columns:", state.level === "area"
+        ? "the 1st, 2nd, … area each session reached. Returning to an area already visited is not a new step."
+        : "the 1st, 2nd, … distinct page of each session (an immediate repeat of the same page is one step).");
+      add("Percentages:", `share of the ${fmt(G.total)} sessions shown` + (state.multi ? ` (sessions that stayed on one ${unit} are hidden).` : "."));
+      if (state.level === "page") add("Other:", `pages outside the top ${state.top} for that step.`);
+      add("Exit:", `session ended after the previous ${common && state.level === "area" ? "area" : "page"}.`);
+      add("Continues:", `session reached more than ${state.depth} ${unit}s.`);
       if (S.normalized) add("{id}:", "ID-like URL segments, query strings and trailing slashes are grouped.");
       add("Highlight:", "shows only the sessions that pass through the hovered node or link, at their true width.");
     } else {
@@ -135,22 +198,47 @@
 
   function colorOf(n) {
     if (n.kind !== "view") return FIXED[n.kind];
+    if (common && state.level === "area") return areaColor(AREAS.indexOf(n.label));
     return common ? viewColor.get(n.label) || FIXED.tail : PALETTE[n.step % PALETTE.length];
   }
   const nodeName = (n) => (n.kind === "other" ? `Other (${fmt(n.members.size)} pages)` : n.label);
   function colName(i) {
     if (!common) return `Step ${i + 1}`;
-    return i < state.depth ? `Page ${i + 1}` : `After page ${state.depth}`;
+    const unit = state.level === "area" ? "Area" : "Page";
+    return i < state.depth ? `${unit} ${i + 1}` : `After ${unit.toLowerCase()} ${state.depth}`;
   }
 
   function render() {
-    G = common ? SankeyCore.buildCommon(state.multi ? D.paths.filter(([, p]) => p.length > 1) : D.paths, D.views, state.depth, state.top) : SankeyCore.buildFunnel(D.paths, D.views, D.funnelSteps, state.strict);
+    if (common) {
+      const ss = filtered(), area = state.level === "area";
+      const len = (x) => (area ? x.av.length : x.p.length);
+      const single = sumN(ss.filter((x) => len(x) === 1));
+      multiText.textContent = ` Hide sessions that stayed on one ${area ? "area" : "page"} (${fmt(single)}, ${pct(single, sumN(ss))})`;
+      perStep.hidden = area;
+      const shown = state.multi ? ss.filter((x) => len(x) > 1) : ss;
+      G = area
+        ? SankeyCore.buildCommon(shown.map((x) => [x.n, SankeyCore.firstVisits(x.av)]), AREAS, state.depth, AREAS.length)
+        : SankeyCore.buildCommon(shown.map((x) => [x.n, x.p]), D.views, state.depth, state.top);
+      const f = $("filter");
+      f.hidden = !state.filter;
+      f.replaceChildren();
+      if (state.filter) {
+        const b = html("button", "link", "Show all sessions");
+        b.onclick = () => setFilter(null);
+        const hidden = sumN(ss) - sumN(shown);
+        f.append(document.createTextNode(`Showing ${fmt(sumN(shown))} sessions that ${state.filter.label}` + (hidden ? ` (${fmt(hidden)} more stayed on one ${area ? "area" : "page"} and are hidden). ` : ". ")), b);
+      }
+    } else {
+      G = SankeyCore.buildFunnel(D.paths, D.views, D.funnelSteps, state.strict);
+    }
     pinned = null;
     $("hover-info").style.display = "none";
     legend();
     if (!G.total) {
       $("sankey").replaceChildren();
-      $("breakdown").replaceChildren(html("div", "step-head", common ? "No session data returned." : `No sessions visited ${D.funnelSteps[0]}.`));
+      const msg = !common ? `No sessions visited ${D.funnelSteps[0]}.`
+        : filtered().length && state.multi ? `These sessions all stayed on one ${state.level}. Untick "Hide sessions that stayed on one ${state.level}" to see them.` : "No sessions to show.";
+      $("breakdown").replaceChildren(html("div", "step-head", msg));
       return;
     }
     const totals = new Map();
@@ -257,7 +345,7 @@
   function info(target, T) {
     const box = $("hover-info");
     box.replaceChildren();
-    const base = !common ? "of entering sessions" : state.multi ? "of sessions with 2+ pages" : "of all sessions";
+    const base = !common ? "of entering sessions" : "of sessions shown";
     if (target.node) {
       const n = nodeById.get(target.node.id);
       box.append(html("div", "k", colName(n.step)), html("div", "t", nodeName(n)), html("div", "n", fmt(T.n)), html("div", "k", `sessions · ${pct(T.n, G.total)} ${base}`));
@@ -306,6 +394,145 @@
     });
   }
 
+  const matrixCells = [];
+  function drawOverview() {
+    $("overview").hidden = false;
+    $("appendix").hidden = false;
+    const total = sumN(SESS), moved = SESS.filter((x) => x.av.length > 1), movedN = sumN(moved);
+    const returned = sumN(moved.filter((x) => x.av.length > new Set(x.av).size));
+    const pats = SankeyCore.patterns(moved);
+    const top10 = sumN(pats.slice(0, 10));
+    const kpi = (v, l) => { const d = html("div", "kpi"); d.append(html("div", "v", v), html("div", "l", l)); return d; };
+    $("kpis").replaceChildren(
+      kpi(fmt(total), "sessions"),
+      kpi(pct(total - movedN, total), `stayed in one area (${fmt(total - movedN)} sessions)`),
+      kpi(pct(returned, movedN), "of sessions that moved came back to an area they had already left"),
+      kpi(pct(top10, movedN), `of sessions that moved follow one of the top 10 patterns (${fmt(pats.length)} patterns in all)`)
+    );
+    drawMatrix();
+    drawPatterns();
+    drawAreas();
+  }
+
+  function drawMatrix() {
+    const M = SankeyCore.movement(SESS);
+    const total = sumN(SESS);
+    const order = AREAS.map((_, i) => i).sort((a, b) => (AREAS[a] === "Other") - (AREAS[b] === "Other") || (M.visits.get(b) || 0) - (M.visits.get(a) || 0)).filter((i) => M.visits.get(i));
+    $("matrix-lede").textContent = `Each row is one area: what sessions did right after a visit to it. Read across: the share that moved to each other area, and the share whose session ended there. Blank cells are under 1%; hover any cell for the count. The first row is where the ${fmt(total)} sessions started. Click a row or a cell to see those sessions below.`;
+    const t = html("table", "grid"), head = html("tr");
+    head.append(html("th", null, "After a visit to ↓   went to →"));
+    for (const c of order) { const th = html("th"); th.append(swatch(c), document.createTextNode(AREAS[c])); head.append(th); }
+    head.append(html("th", null, "Session ended"));
+    const thead = html("thead"); thead.append(head); t.append(thead);
+    const tbody = html("tbody");
+    matrixCells.length = 0;
+    const cell = (tr, v, of, f, tip) => {
+      const td = html("td", "cell");
+      const share = of ? v / of : 0;
+      if (share >= 0.01) td.textContent = Math.round(100 * share) + "%";
+      td.style.background = `rgba(42,155,199,${Math.min(0.95, share * 1.4)})`;
+      td.style.color = share > 0.4 ? "#fff" : "#c8d0d8";
+      if (v) {
+        td.onclick = () => setFilter(f);
+        td.onmouseenter = () => { if (!pinned) tipBox(tip, v, share); };
+        td.onmouseleave = () => { if (!pinned) $("hover-info").style.display = "none"; };
+        matrixCells.push({ td, key: f.key });
+      }
+      tr.append(td);
+    };
+    const start = html("tr"), sh = html("th", "row");
+    sh.append(document.createTextNode("Session start"), html("span", "c", fmt(total)));
+    start.append(sh);
+    for (const c of order) cell(start, M.entry.get(c) || 0, total, { key: `s>${c}`, label: `started in ${AREAS[c]}`, test: (x) => x.av[0] === c }, ["Session start", AREAS[c]]);
+    start.append(html("td", "self"));
+    tbody.append(start);
+    for (const r of order) {
+      const tr = html("tr"), th = html("th", "row"), visits = M.visits.get(r);
+      th.append(swatch(r), document.createTextNode(AREAS[r]), html("span", "c", fmt(visits)));
+      th.title = `${fmt(visits)} visits to ${AREAS[r]}. Click to see sessions that visited it.`;
+      const f = { key: `a${r}`, label: `visited ${AREAS[r]}`, test: (x) => x.av.includes(r) };
+      th.onclick = () => setFilter(f);
+      matrixCells.push({ td: th, key: f.key });
+      tr.append(th);
+      for (const c of order) {
+        if (c === r) { tr.append(html("td", "self")); continue; }
+        cell(tr, M.moves.get(r + ">" + c) || 0, visits, { key: `${r}>${c}`, label: `went from ${AREAS[r]} to ${AREAS[c]}`, test: (x) => x.av.some((a, i) => i && x.av[i - 1] === r && a === c) }, [AREAS[r], AREAS[c]]);
+      }
+      cell(tr, M.exit.get(r) || 0, visits, { key: `${r}>e`, label: `ended in ${AREAS[r]}`, test: (x) => x.av[x.av.length - 1] === r }, [AREAS[r], "Session ended"]);
+      tbody.append(tr);
+    }
+    t.append(tbody);
+    $("matrix").replaceChildren(t);
+  }
+  function drawMatrixSelection() {
+    for (const { td, key } of matrixCells) td.classList.toggle("sel", !!state.filter && state.filter.key === key);
+  }
+  function tipBox([from, to], v, share) {
+    const box = $("hover-info");
+    box.replaceChildren(html("div", "k", from === "Session start" ? "Session start" : `After a visit to ${from}`), html("div", "t", to === "Session ended" ? "Session ended" : `→ ${to}`), html("div", "n", fmt(v)),
+      html("div", "k", from === "Session start" ? `sessions · ${pct(v, sumN(SESS))} of all sessions` : `times · ${(100 * share).toFixed(1)}% of visits to ${from}`));
+    box.style.display = "block";
+  }
+
+  function drawPatterns() {
+    const ctl = $("pattern-controls");
+    if (!ctl.childElementCount) {
+      const l = html("label"), c = document.createElement("input");
+      c.type = "checkbox";
+      c.onchange = () => { state.singleArea = c.checked; drawPatterns(); };
+      l.append(c, " Include sessions that stayed in one area");
+      ctl.append(l);
+    }
+    const base = filtered().filter((x) => state.singleArea || x.av.length > 1);
+    const denom = sumN(base), pats = SankeyCore.patterns(base);
+    const t = html("table", "patterns"), hr = html("tr");
+    for (const [h, cls] of [["#", "num"], ["Areas reached", ""], ["Sessions", "num"], ["Share", ""], ["Top patterns together", "num"], ["Returned", "num"]]) hr.append(html("th", cls, h));
+    t.append(hr);
+    let cum = 0;
+    const max = pats.length ? pats[0].n : 1;
+    pats.slice(0, state.patternRows).forEach((g, i) => {
+      cum += g.n;
+      const tr = html("tr", "p"), cellP = html("td");
+      g.areas.forEach((a, j) => { if (j) cellP.append(html("span", "arrow", "→")); cellP.append(swatch(a), document.createTextNode(AREAS[a])); });
+      const shareTd = html("td"), bar = html("span", "bar");
+      bar.style.width = Math.max(1, (120 * g.n) / max) + "px";
+      shareTd.append(bar, document.createTextNode(pct(g.n, denom)));
+      tr.append(html("td", "num", i + 1), cellP, html("td", "num", fmt(g.n)), shareTd, html("td", "num", pct(cum, denom)), html("td", "num", g.loops ? pct(g.loops, g.n) : "–"));
+      tr.title = "Click to see these sessions in the flow below";
+      const label = `followed ${g.areas.map((a) => AREAS[a]).join(" → ")}`;
+      tr.onclick = () => setFilter({ key: "p" + g.key, label, test: (x) => x.pat === g.key });
+      t.append(tr);
+    });
+    const box = $("patterns");
+    box.replaceChildren(t);
+    if (!pats.length) box.replaceChildren(html("div", "lede", "No sessions moved between areas."));
+    if (pats.length > state.patternRows) {
+      const b = html("button", "link", `Show ${Math.min(15, pats.length - state.patternRows)} more (${fmt(pats.length - state.patternRows)} patterns not shown)`);
+      b.onclick = () => { state.patternRows += 15; drawPatterns(); };
+      box.append(b);
+    }
+  }
+
+  function drawAreas() {
+    const total = D.areas.reduce((t, a) => t + a.n, 0), rules = D.areaConfig.rules || [];
+    $("areas-lede").textContent = "Areas come from the site's URL structure: the busiest sections are split into their sub-sections, and ID-like URL segments are grouped." +
+      (rules.length ? ` ${rules.length} rule${rules.length > 1 ? "s" : ""} then moved pages between areas: ` + rules.map((r) => `${r.area} = pages matching ${r.match}`).join("; ") + "." : "");
+    const t = html("table", "patterns areas"), hr = html("tr");
+    for (const [h, cls] of [["Area", ""], ["Page views", "num"], ["Pages", "num"], ["Busiest pages", ""]]) hr.append(html("th", cls, h));
+    t.append(hr);
+    D.areas.forEach((a, i) => {
+      const tr = html("tr"), name = html("td");
+      name.append(swatch(i), document.createTextNode(a.label));
+      const pages = html("td", "pages");
+      pages.textContent = a.pages.map(([p, n]) => `${p} (${pct(n, total)})`).join("\n");
+      pages.style.whiteSpace = "pre-line";
+      tr.append(name, html("td", "num", pct(a.n, total)), html("td", "num", fmt(a.pageCount)), pages);
+      t.append(tr);
+    });
+    $("areas").replaceChildren(t);
+  }
+
+  if (common) drawOverview();
   render();
   })();
   </script>
