@@ -2,6 +2,10 @@
 
 Every version bump in `.claude-plugin/plugin.json` gets an entry here, newest first.
 
+## 2.15.2 — 2026-12-14
+
+- **monthly-report, trending-report:** page loads, error counts and navigation counts were far too low: they counted stored metric data points instead of events (a month with ~614,000 page loads showed ~3,000). They now count every event, and the Core Web Vitals p75s blended across devices are weighted by real page loads.
+
 ## 2.15.1 — 2026-11-17
 
 - **monthly-report, trending-report:** Core Web Vitals trend charts no longer pin a metric to the top of the chart when it runs past twice its poor threshold (an INP of 5.5s drew as a flat line at 1.0s). Such a chart now plots the real values on a linear axis, with the good and poor lines at their real values.
