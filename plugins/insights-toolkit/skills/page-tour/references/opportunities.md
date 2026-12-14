@@ -3,9 +3,9 @@
 Every type of improvement this data can show, with how to spot it and whether the tour can model it.
 
 Inputs:
-- **Waterfall:** columns of `--print-waterfall`. Times are ms from the navigation start. `stall` = queued before the request went out; `wait` = request to first byte; `recv` = download.
-- **Context:** fields of `build-report.mjs --print-context`. These are page-wide aggregates (*agg*).
-- **TTFB phases:** the agent's `waiting` phase (the context digest's "waiting", `--print-waterfall`'s "before fetch") is the time before the browser starts fetching the document: redirects, unloading the previous page. `request` runs from the fetch start to the first byte: the navigation's `stall` plus its `wait`, and only `wait` is server time.
+- **Waterfall:** columns of the waterfall listing. Times are ms from the navigation start. `stall` = queued before the request went out; `wait` = request to first byte; `recv` = download.
+- **Context:** fields of the context digest. These are page-wide aggregates (*agg*).
+- **TTFB phases:** the agent's `waiting` phase (the context digest's "waiting", the waterfall listing's "before fetch") is the time before the browser starts fetching the document: redirects, unloading the previous page. `request` runs from the fetch start to the first byte: the navigation's `stall` plus its `wait`, and only `wait` is server time.
 - **Long-task shares** in the digest count Chromium loads only, the only browsers that report long tasks. Say "of Chromium loads".
 - **Third-party rows with status 0 and empty stall / wait / recv** come from hosts that don't send Timing-Allow-Origin: only their start and duration are real.
 - **`lcp.partsP75` mixes image and text loads.** On a page whose LCP is mostly text, loadDelay and loadDuration come from the few image loads: ignore them.
@@ -14,7 +14,7 @@ Other definitions:
 - **RB_END:** when the last render-blocking file ends.
 - **RESID:** LCP − max(when the LCP resource was ready, first paint). It is the gap no request explains.
 
-`--check` prints RB_END, RESID and the first-paint floor for the built tour.
+The check (the build's estimates) prints RB_END, RESID and the first-paint floor for the built tour.
 
 Work through every section, A to N, and list each hit in the analyst notes, with its numbers. Something real that no row covers still goes in the notes. The tour models at most three of them (see "Choosing what to model").
 
@@ -25,7 +25,7 @@ Work through every section, A to N, and list each hit in the analyst notes, with
 | A1 | Slow server time | *agg* TTFB p75 > 800 ms and the navigation's `wait` is most of this load's TTFB; or an API call with `wait` > 1 s. A slow `wait` in this load on a page whose TTFB p75 is good goes in the notes only | TTFB and everything after it | document: `ttfb: <page TTFB p50>`, only if this load's TTFB is above it; API row: `edits[{where, firstByte: <ms>}]` |
 | A2 | Connection setup | navigation dns + connect > 40% of TTFB; *agg* connection p75 > 100 ms | TTFB | only when this load's dns + connect is above the page's p75 (a CDN edge nearer users, TLS 1.3): `ttfb: <TTFB − (this load's dns + connect − p75 dns − p75 connect)>`. A first visit always pays some setup |
 | A3 | Per-request gateway floor | every same-origin XHR/fetch, including 304s, has `wait` ≥ some floor (e.g. 300 ms) | each step of an API chain | `edits[{where: <gateway rows>, firstByte: <ms>}]` |
-| A4 | Redirect before the page | `document: redirect A–B` in `--print-waterfall` with B − A > 100 ms; *agg* TTFB `waiting` p75 > 200 ms | TTFB and everything after it | `ttfb: <TTFB − (B − A)>`, if links can point at the final URL |
+| A4 | Redirect before the page | `document: redirect A–B` in the waterfall listing with B − A > 100 ms; *agg* TTFB `waiting` p75 > 200 ms | TTFB and everything after it | `ttfb: <TTFB − (B − A)>`, if links can point at the final URL |
 
 ## B. Transfer size
 
@@ -55,7 +55,7 @@ Work through every section, A to N, and list each hit in the analyst notes, with
 
 | Code | Type | Detect | Moves | Model |
 |---|---|---|---|---|
-| E1 | LCP image found late | LCP request initiator css / script / fetch; or it starts > 100 ms after the document's responseEnd; or it starts after the blocking files; *agg* LCP load delay p75 > 500 ms | LCP, if the image ends after the first-paint floor. Otherwise `--check` shows it saves nothing. Not when script draws the image after a data call (it starts right after that call ends): model the call instead (A1, I3) | preload: `start: <navigation responseStart + ~10 ms>`; as an `<img>` in the HTML: add `paintNow: true` |
+| E1 | LCP image found late | LCP request initiator css / script / fetch; or it starts > 100 ms after the document's responseEnd; or it starts after the blocking files; *agg* LCP load delay p75 > 500 ms | LCP, if the image ends after the first-paint floor. Otherwise the check shows it saves nothing. Not when script draws the image after a data call (it starts right after that call ends): model the call instead (A1, I3) | preload: `start: <navigation responseStart + ~10 ms>`; as an `<img>` in the HTML: add `paintNow: true` |
 | E2 | LCP image not prioritised | LCP image `stall` > 200 ms | LCP | `stall: 0` |
 | E3 | Below-the-fold images loaded early | more than 30 images requested before first paint, many with `stall` > 500 ms | bandwidth, contention with the LCP | ❌ (no bandwidth model) |
 | E4 | Carousel loads every slide | several same-pattern slide images requested together, one of them the LCP; or the context's LCP elements split between a few similar images (a rotating hero) | bandwidth; LCP varies from load to load | ❌ |
@@ -84,7 +84,7 @@ Work through every section, A to N, and list each hit in the analyst notes, with
 
 | Code | Type | Detect | Moves | Model |
 |---|---|---|---|---|
-| H1 | Script- or CSS-gated paint | this load's RESID (`--check` "unexplained render gap") > 200 ms with no long task inside it. An aggregate-only hit (*agg* render delay p75 > half of LCP) goes in the notes, not the tour | LCP | `paintNow: true`, only on a load-level hit (say the data doesn't show what holds it) |
+| H1 | Script- or CSS-gated paint | this load's RESID (the check's "unexplained render gap") > 200 ms with no long task inside it. An aggregate-only hit (*agg* render delay p75 > half of LCP) goes in the notes, not the tour | LCP | `paintNow: true`, only on a load-level hit (say the data doesn't show what holds it) |
 
 ## I. SPA readiness
 
@@ -131,5 +131,5 @@ Work through every section, A to N, and list each hit in the analyst notes, with
   - Only first-paint ops can move it: `htmlRatio`, `ttfb`, `stall`, `unblock`, `recv` on blocking files.
   - Never set `tour.lcp`, `start` or `recv` for the LCP itself.
 - **A loader LCP (I1):** set `tour.target` and say on screen what is measured instead.
-- **LCP at the first-paint floor:** LCP is within ~50 ms of the floor, and RB_END is 0 (nothing render-blocking; when `--check` says "render-blocking status not reported", F1/F2 can't be modelled either). Then only `ttfb` and `htmlRatio` can move it, and usually nothing is worth modelling.
+- **LCP at the first-paint floor:** LCP is within ~50 ms of the floor, and RB_END is 0 (nothing render-blocking; when the check says "render-blocking status not reported", F1/F2 can't be modelled either). Then only `ttfb` and `htmlRatio` can move it, and usually nothing is worth modelling.
 - **Healthy page:** LCP and CLS are good at p75, INP is good or not measured, and no model saves 5% or more. Use no whatif beats; a 25–30 s tour that says so is the right output. Long tasks or old libraries on a healthy page go in the notes and a focus beat, not a whatif.

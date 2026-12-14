@@ -65,7 +65,7 @@ A `where` is an object or an array of objects (their union):
 - `startBefore` / `startAfter`: ms from the navigation start.
 - `first: true`: only the first match.
 
-`{ "type": "navigation" }` is the document. Read `--print-waterfall` and match on file names; URL masking may replace path segments with `<masked>`.
+`{ "type": "navigation" }` is the document. Read the waterfall listing and match on file names; URL masking may replace path segments with `<masked>`.
 
 ## Models (whatif `model`)
 
@@ -102,7 +102,7 @@ Copy-paste for every whatif:
 ## Copy
 
 - Plain words for a manager. Name the file, the number and what it costs: "`content.min.css` is **533 KB** and sent **uncompressed**".
-- Every number is from `--print-waterfall` ("in this load") or the context digest ("at p75", "on 94% of loads"), or is a sum, difference or rounding of them. Say which.
+- Every number is from the waterfall listing ("in this load") or the context digest ("at p75", "on 94% of loads"), or is a sum, difference or rounding of them. Say which.
 - Write a space before units in tour copy ("1.36 s", "533 KB"). Bytes are KB or MB, 1 KB = 1000 bytes. `findings.md` follows `findings-prompt.md`'s own format.
 - `title` ≤ 8 words, a statement ("The banner is only asked for at 3.15 s"). `body` ≤ 45 words. `note` ≤ 30 words, starting "Model from this load: …".
 - `**bold**` for the key numbers, backticks for file names.

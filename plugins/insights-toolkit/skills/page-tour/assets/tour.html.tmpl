@@ -63,6 +63,54 @@
   #waterfall-slot, #longtask-labels-slot { overflow-x: auto; }
   .waterfall { min-width: 860px; }
 
+  /* ── All loads: one row per resource, percentiles across every load ── */
+  .aw-ctl { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin: 0 0 12px; font-size: 12px; color: var(--dt-text-secondary); }
+  .aw-ctl .control-buttons { align-items: center; }
+  .aw-q { font: inherit; padding: 5px 8px; border-radius: 4px; border: 1px solid var(--dt-border-default); background: var(--dt-bg-base); color: var(--dt-text-primary); width: 220px; max-width: 100%; }
+  .aw-scroll { overflow-x: auto; }
+  .aw-table { min-width: 760px; table-layout: fixed; }
+  .aw-table td { padding: 3px 8px; }
+  .aw-table th.aw-tl-h { padding-bottom: 2px; }
+  .aw-name button { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; }
+  .aw-name button:focus-visible { outline: 1px dashed var(--dt-primary); outline-offset: 2px; }
+  .aw-typ { flex: none; width: 34px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .aw-file { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--dt-font-mono); }
+  /* Clip the start of a long path, not the file name at its end. */
+  .aw-file { direction: rtl; } .aw-file > span { direction: ltr; unicode-bidi: embed; }
+  .aw-dom { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dt-text-secondary); font-size: 10px; }
+  .aw-name .chip { flex: none; }
+  .aw-cov { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .aw-cov i { position: relative; flex: 1; height: 7px; border-radius: 4px; background: var(--dt-bg-base); border: 1px solid var(--dt-border-default); overflow: hidden; }
+  .aw-cov i b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--dt-text-secondary); }
+  .aw-cov span { flex: none; width: 40px; text-align: right; }
+  .aw-track { position: relative; height: 18px; overflow: hidden; }
+  .aw-m { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed; opacity: .75; }
+  .aw-w { position: absolute; top: 50%; height: 0; border-top: 1px solid var(--dt-text-secondary); }
+  .aw-b { position: absolute; top: 3px; bottom: 3px; min-width: 2px; border-radius: 2px; }
+  .aw-more { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--dt-text-secondary); background: var(--dt-bg-container); padding-left: 4px; white-space: nowrap; }
+  .aw-axis { position: relative; height: 36px; overflow: hidden; }
+  .aw-tick { position: absolute; bottom: 0; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--dt-text-secondary); transform: translateX(-50%); }
+  .aw-chip { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 3px; color: var(--chip-ink); white-space: nowrap; }
+  .aw-row.open > td { background: color-mix(in srgb, var(--dt-primary) 8%, var(--dt-bg-base)); }
+  .aw-detail > td { padding: 14px 12px 18px; background: var(--dt-bg-base); }
+  .aw-detail .report-context { margin-bottom: 18px; }
+  .aw-url { font-family: var(--dt-font-mono); font-size: 12px; word-break: break-all; margin: 0 0 12px; }
+  .aw-dgrid { display: grid; gap: 22px 32px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .aw-dgrid > .aw-wide { grid-column: 1 / -1; }
+  .aw-dgrid .agg-table { margin-bottom: 6px; }
+  .aw-dgrid td.aw-spread { width: 45%; min-width: 160px; }
+  .aw-dgrid td.aw-k { width: 1%; white-space: nowrap; }
+  .aw-h { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dt-text-secondary); margin: 0 0 6px; }
+  .aw-box { position: relative; height: 26px; margin: 0 6px; }
+  .aw-box .wh { position: absolute; top: 12px; height: 0; border-top: 1px solid var(--dt-text-secondary); }
+  .aw-box .bx { position: absolute; top: 4px; height: 17px; border: 1px solid var(--dt-text-secondary); border-radius: 2px; background: color-mix(in srgb, var(--dt-primary) 18%, transparent); }
+  .aw-box .md { position: absolute; top: 1px; height: 23px; width: 2px; margin-left: -1px; background: var(--dt-text-primary); }
+  .aw-box .me { position: absolute; top: 6px; width: 11px; height: 11px; margin-left: -5.5px; transform: rotate(45deg); background: var(--dt-warning); }
+  .aw-stats { margin: 4px 0 0; font-size: 12px; color: var(--dt-text-secondary); font-variant-numeric: tabular-nums; line-height: 1.5; }
+  .aw-stats b { color: var(--dt-text-primary); font-weight: 600; }
+  .aw-ph { display: flex; height: 10px; border-radius: 3px; overflow: hidden; margin: 2px 0 8px; background: var(--dt-bg-container); }
+  .aw-ph span { min-width: 1px; }
+
   /* ── Tour stage: a 1600×900 canvas scaled to the frame width ── */
   .tour-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
     border: 1px solid var(--dt-border-default); border-radius: var(--dt-radius); background: var(--dt-bg-base); }
@@ -85,7 +133,7 @@
   .st-lbl { position: relative; width: 380px; padding: 0 10px 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dt-text-secondary); }
   /* Zoomed rows have a larger font: clip the start of the URL, not the end that names the file. */
   .st-lbl { direction: rtl; text-align: left; } .st-lbl > span { direction: ltr; unicode-bidi: embed; }
-  .st-typ { position: relative; width: 56px; text-align: center; text-transform: uppercase; font-weight: 600; }
+  .st-typ { position: relative; width: 56px; text-align: center; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
   .st-dur { position: relative; width: 96px; text-align: right; padding-right: 16px; color: var(--dt-text-secondary); }
   .st-tl { position: absolute; top: 0; bottom: 0; left: 532px; right: 0; overflow: hidden; }
   .st-bar { position: absolute; top: 22%; bottom: 22%; min-width: 2px; border-radius: 2px; }
@@ -715,6 +763,7 @@
 
 <nav class="tabs" role="tablist" aria-label="Report sections">
   <button class="tab" role="tab" id="t-waterfall" aria-controls="tab-waterfall" aria-selected="true">Waterfall</button>
+  <button class="tab" role="tab" id="t-agg" aria-controls="tab-agg" aria-selected="false" tabindex="-1">All loads</button>
   <button class="tab" role="tab" id="t-findings" aria-controls="tab-findings" aria-selected="false" tabindex="-1">Findings &amp; metrics</button>
   <button class="tab" role="tab" id="t-tour" aria-controls="tab-tour" aria-selected="false" tabindex="-1">Guided tour</button>
 </nav>
@@ -740,7 +789,17 @@
 </section>
 </section>
 
-<!-- Tab 2: page-wide figures, computed findings and the analyst's notes. -->
+<!-- Tab 2: every resource across the page's loads, as one waterfall of medians (renderAllLoads). -->
+<section class="tabpanel" id="tab-agg" role="tabpanel" aria-labelledby="t-agg" hidden>
+<section class="panel" id="agg-panel">
+  <h2>Aggregate waterfall</h2>
+  <p class="example-note" id="aw-note"></p>
+  <div class="aw-ctl" id="aw-ctl"></div>
+  <div class="aw-scroll" id="aw-slot"></div>
+</section>
+</section>
+
+<!-- Tab 3: page-wide figures, computed findings and the analyst's notes. -->
 <section class="tabpanel" id="tab-findings" role="tabpanel" aria-labelledby="t-findings" hidden>
 <section class="panel" id="summary-panel">
   <h2>Executive summary</h2>
@@ -796,7 +855,7 @@
 </section>
 </section>
 
-<!-- Tab 3: the motion tour. #stage is drawn entirely by seek(t), a pure
+<!-- Tab 4: the motion tour. #stage is drawn entirely by seek(t), a pure
      function of time, so any frame can be rendered on its own (and the same
      page can be captured to MP4 later). -->
 <section class="tabpanel" id="tab-tour" role="tabpanel" aria-labelledby="t-tour" hidden>
@@ -2218,8 +2277,192 @@ window.addEventListener("resize", updateStickyPills);
 
 renderAll();
 
+// ═══ All loads ═════════════════════════════════════════════════════════
+// Every resource the page's loads fetched (tour-page-resources.dql), as one
+// waterfall of percentiles across loads: a bar runs from a resource's median
+// start to its median end, the line under it from the p25 start to the p75 end.
+// Not a real load: bars that never ran together can overlap.
+const PR = DATA.pageResources;
+const AW = { min: 0.05, sort: "start", q: "" };
+const AW_MIN = [[0, "All"], [0.05, "5%+"], [0.25, "25%+"], [0.75, "75%+"]];
+const AW_SORT = [["start", "Start"], ["share", "Present in"], ["slow", "Slowest p75"]];
+// The query's replacePattern, so the sampled load's requests find their row.
+const awKey = (domain, path, type) => `${domain || ""}${(path || "").replace(/-[0-9a-f]{16,}/gi, "-*").replace(/\.[0-9a-f]{16,}/gi, ".*")
+  .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{4,}/gi, "*")}|${type || ""}`;
+const awFileName = (p) => (p || "").split("?")[0].split("/").pop();
+const awThis = new Map();
+for (const q of requests) {
+  const k = awKey(q.urlDomain, q.urlPath, q.performanceInitiatorType);
+  const t0 = navRequest ? navRequest.startAbsoluteMs : summary.performanceTimeOriginMs;
+  if (awThis.has(k)) continue;
+  const d = (x, y) => (x != null && y != null && q.responseStartNs > 0 ? (x - y) / 1e6 : null);
+  awThis.set(k, {
+    // The document's duration runs to its responseEnd here, as in the query.
+    start: q.startAbsoluteMs - t0, dur: q === navRequest && q.responseEndNs ? q.responseEndNs / 1e6 : q.durationMs,
+    // The phases as --print-waterfall computes them.
+    stall: d(q.requestStartNs, Math.max(q.fetchStartNs ?? 0, q.connectEndNs ?? 0)), conn: d(q.connectEndNs, q.domainLookupStartNs),
+    wait: d(q.responseStartNs, q.requestStartNs), recv: d(q.responseEndNs, q.responseStartNs),
+    transfer: q.transferSize > 0 ? q.transferSize : null, decoded: q.decodedBodySize > 0 ? q.decodedBodySize : null,
+  });
+}
+// Image LCP elements on at least 5% of loads.
+const awLcpFiles = new Set((DATA.lcpElements || []).filter((e) => e.url && !/^blob:/.test(e.url) && e.loads >= 0.05 * (DATA.loadCount || 0)).map((e) => awFileName(e.url)));
+const awHome = ((PR?.rows || []).find((r) => r.type === "navigation") || {}).domain;
+const AW_MARKS = [["TTFB", "#358F66", DATA.cwv?.ttfbP50], ["FCP", "#3F6FBF", DATA.cwv?.fcpP50], ["LCP", "#AF5285", DATA.cwv?.lcpP50]]
+  .filter(([, , v]) => v > 0).map(([label, color, valueMs]) => ({ label, color, valueMs }));
+const awColors = (r) => resourceColors({ urlPath: r.path, performanceInitiatorType: r.type });
+const awInk = (c) => `color-mix(in srgb, ${c} 55%, var(--dt-text-primary))`;
+
+function awRows() {
+  const q = AW.q.trim().toLowerCase();
+  const by = {
+    start: (a, b) => a.start_p50 - b.start_p50 || b.loads - a.loads,
+    share: (a, b) => b.loads - a.loads || a.start_p50 - b.start_p50,
+    slow: (a, b) => (b.dur_p75 ?? -1) - (a.dur_p75 ?? -1),
+  };
+  return PR.rows.filter((r) => r.loads / PR.total >= AW.min && (!q || (r.domain + r.path).toLowerCase().includes(q))).sort(by[AW.sort]);
+}
+
+function renderAwControls() {
+  const grp = (label, opts, key) => `<span>${label}</span><div class="control-buttons">` +
+    opts.map(([v, t]) => `<button class="btn${AW[key] === v ? " active" : ""}" data-k="${key}" data-v="${v}" aria-pressed="${AW[key] === v}">${t}</button>`).join("") + `</div>`;
+  setSlot("aw-ctl", grp("Present in", AW_MIN, "min") + grp("Sort by", AW_SORT, "sort") +
+    `<input type="search" class="aw-q" placeholder="Filter by URL" aria-label="Filter resources by URL" value="${escHtml(AW.q)}"><span id="aw-count"></span>`);
+}
+
+function renderAwTable() {
+  const rows = awRows();
+  document.getElementById("aw-count").textContent = `${rows.length} of ${PR.rows.length} resources`;
+  if (!rows.length) { setSlot("aw-slot", emptyNote("No resource matches.")); return; }
+  // The axis covers 95% of the rows' median ends (and the LCP p75): a few late polls don't squash the load.
+  const ends = rows.map((r) => r.end_p50 ?? r.start_p50).sort((a, b) => a - b);
+  const max = Math.max((DATA.cwv?.lcpP75 || 0) * 1.15, ends[Math.floor(0.95 * (ends.length - 1))], 100);
+  const x = (ms) => `${(Math.max(0, Math.min(1, (ms ?? 0) / max)) * 100).toFixed(2)}%`;
+  const span = (a, b) => `left:${x(a)};width:calc(${x(b)} - ${x(a)})`;
+  const marks = AW_MARKS.map((m) => `<i class="aw-m" style="left:${x(m.valueMs)};border-color:${m.color}"></i>`).join("");
+  // This column is narrower than the Waterfall's, so chips within 12% of the axis share one label.
+  const groups = [];
+  for (const m of AW_MARKS) {
+    const g = groups.at(-1);
+    if (g && m.valueMs - g.valueMs < max * 0.12) g.labels.push(m.label); else groups.push({ valueMs: m.valueMs, color: m.color, labels: [m.label] });
+  }
+  const edge = (ms) => (ms / max < 0.08 ? "none" : ms / max > 0.92 ? "translateX(-100%)" : "translateX(-50%)");
+  const head = `<div class="aw-axis">` +
+    buildTicks(max).filter((t) => t / max < 0.96).map((t) => `<span class="aw-tick" style="left:${x(t)}">${escHtml(formatMs(t))}</span>`).join("") +
+    groups.map((g) => `<span class="aw-chip" style="left:${x(g.valueMs)};transform:${edge(g.valueMs)};background:${phaseChip(g.color)}">${g.labels.join(" · ")} p50</span>`).join("") + `</div>`;
+  const body = rows.map((r) => {
+    const i = PR.rows.indexOf(r), c = awColors(r), per = r.requests / r.loads;
+    const chips = [
+      awLcpFiles.has(awFileName(r.path)) ? "LCP element" : "",
+      r.blocking_known && r.blocking / r.blocking_known >= 0.5 ? "render-blocking" : "",
+      per >= 1.5 ? `${per.toFixed(1)}× per load` : "",
+    ].filter(Boolean).map((t) => `<span class="chip">${t}</span>`).join("") +
+      (r.failed / r.requests >= 0.05 ? `<span class="chip" style="color:var(--critical)">fails ${fmtPct(r.failed / r.requests)}</span>` : "");
+    const s = r.start_p50, e = Math.max(r.end_p50 ?? s, s);
+    const more = s > max ? `<span class="aw-more">starts ${escHtml(formatMs(s))} →</span>` : e > max ? `<span class="aw-more">ends ${escHtml(formatMs(e))} →</span>` : "";
+    const bars = s > max ? "" : `<i class="aw-w" style="${span(r.start_p25 ?? s, Math.max(r.end_p75 ?? e, e))}"></i><i class="aw-b" style="${span(s, e)};background:${c.dark}"></i>`;
+    const share = Math.min(1, r.loads / PR.total);
+    return `<tr class="aw-row" data-i="${i}"><td class="aw-name"><button aria-expanded="false" title="${escHtml(r.domain + r.path)}">` +
+      `<span class="aw-typ" style="color:${awInk(c.dark)}">${escHtml(resourceLabel({ urlPath: r.path, performanceInitiatorType: r.type }))}</span>` +
+      `<span class="aw-file"><span>${escHtml(r.path || "/")}</span></span>${r.domain !== awHome ? `<span class="aw-dom">${escHtml(r.domain || "")}</span>` : ""}${chips}</button></td>` +
+      `<td><div class="aw-cov"><i><b style="width:${(share * 100).toFixed(1)}%"></b></i><span>${fmtPct(share)}</span></div></td>` +
+      `<td><div class="aw-track">${marks}${bars}${more}</div></td></tr>` +
+      `<tr class="aw-detail" hidden><td colspan="3"></td></tr>`;
+  }).join("");
+  setSlot("aw-slot", `<table class="agg-table aw-table"><colgroup><col style="width:40%"><col style="width:130px"><col></colgroup>` +
+    `<thead><tr><th>Resource</th><th>Present in</th><th class="aw-tl-h">${head}</th></tr></thead><tbody>${body}</tbody></table>`);
+}
+
+// One resource across every load: how often, when, how long, which phase, how big.
+function awDetail(r) {
+  const c = awColors(r), me = awThis.get(awKey(r.domain, r.path, r.type)), per = r.requests / r.loads;
+  const pct = (n, d) => (d ? fmtPct(n / d) : NIL), ms = (v) => fmt(v, formatMs), kb = (v) => fmt(v, formatBytes);
+  const facts = [
+    ["Present in", `${fmtPct(Math.min(1, r.loads / PR.total))} of loads`],
+    ["Requests per load", escHtml(per.toFixed(2))],
+    ["Initiator", escHtml(r.type || "—")],
+    ["Provider", escHtml({ first_party: "First party", third_party: "Third party" }[r.provider] || r.provider || "—")],
+    ["Protocol", escHtml((r.protocols || []).filter(Boolean).join(", ") || "—")],
+    ["Render-blocking", r.blocking_known ? `${pct(r.blocking, r.blocking_known)} of requests` : "not reported"],
+    ["From cache", `${pct(r.cached, r.requests)} of requests`],
+    ["Failed", `${pct(r.failed, r.requests)}${r.s4xx || r.s5xx ? ` · ${fmtInt(r.s4xx)} 4xx, ${fmtInt(r.s5xx)} 5xx` : ""}`],
+    ...(r.hidden ? [["No size reported", `${pct(r.hidden, r.requests)} of requests`]] : []),
+    ...(me ? [] : [["Sampled load", "didn't fetch it"]]),
+  ];
+  // The sampled load's own value is a column only when it fetched this resource.
+  const mine = me ? [{ label: "Sampled load ◆", num: true, cell: (x) => x.mine }] : [];
+  const box = (p, m) => {
+    const q = p.map((v) => v ?? p[2]), top = Math.max(q[4], m ?? 0, 1) * 1.08, x = (v) => `${((v / top) * 100).toFixed(2)}%`;
+    return `<div class="aw-box"><i class="wh" style="left:${x(q[0])};width:calc(${x(q[4])} - ${x(q[0])})"></i>` +
+      `<i class="bx" style="left:${x(q[1])};width:calc(${x(q[3])} - ${x(q[1])})"></i><i class="md" style="left:${x(q[2])}"></i>` +
+      (m != null ? `<i class="me" style="left:${x(m)}"></i>` : "") + `</div>`;
+  };
+  const timing = [
+    { name: "Start", p: [r.start_p10, r.start_p25, r.start_p50, r.start_p75, r.start_p90, r.start_p95], m: me?.start },
+    { name: "Duration", p: [r.dur_p10, r.dur_p25, r.dur_p50, r.dur_p75, r.dur_p90, r.dur_p95], m: me?.dur },
+  ].filter((t) => t.p[2] != null).map((t) => ({ ...t, mine: ms(t.m) }));
+  const timingHtml = `<div class="aw-wide"><p class="aw-h">Timing</p>` + aggTable([
+    { label: "", cls: "aw-k", cell: (t) => t.name },
+    { label: "Spread", cls: "aw-spread", cell: (t) => box(t.p, t.m) },
+    ...["p10", "p25", "p50", "p75", "p90", "p95"].map((l, i) => ({ label: l, num: true, cls: i === 2 ? "lead" : "", cell: (t) => ms(t.p[i]) })),
+    ...mine,
+  ], timing) + `<p class="aw-stats">Start is from the navigation start. Box: p25 to p75, whiskers: p10 to p90, line: p50${me ? ", ◆ the sampled load" : ""}.` +
+    (per >= 1.5 ? ` Fetched ${per.toFixed(1)} times per load, so the percentiles count every request.` : "") + `</p></div>`;
+  const phases = [["Queued", r.stall_p50, r.stall_p75, STALL_COLOR, me?.stall], ["DNS + connect", r.conn_p50, r.conn_p75, RESOURCE_COLORS.font.dark, me?.conn],
+    ["Waiting for first byte", r.wait_p50, r.wait_p75, c.light, me?.wait], ["Download", r.recv_p50, r.recv_p75, c.dark, me?.recv]]
+    .map(([name, p50, p75, col, m]) => ({ name, p50, p75, col, mine: ms(m) }));
+  const phaseHtml = `<div><p class="aw-h">Phases</p>` + (r.timed
+    ? `<div class="aw-ph">${phases.map((p) => (p.p50 > 0 ? `<span style="flex:${p.p50};background:${p.col}" title="${escHtml(p.name)}"></span>` : "")).join("")}</div>` +
+      aggTable([
+        { label: "Phase", cell: (p) => `<i class="legend-swatch" style="display:inline-block;margin-right:6px;background:${p.col}"></i>${escHtml(p.name)}` },
+        { label: "p50", num: true, cls: "lead", cell: (p) => ms(p.p50) }, { label: "p75", num: true, cell: (p) => ms(p.p75) }, ...mine,
+      ], phases) +
+      `<p class="aw-stats">From the ${pct(r.timed, r.requests)} of requests that expose their timings; ${pct(r.conn_share, r.timed)} opened a new connection (DNS + connect is 0 on a reused one).</p>`
+    : `<p class="empty-note">No request exposed its phase timings (cross-origin without Timing-Allow-Origin).</p>`) + `</div>`;
+  const ratio = r.decoded_p50 / r.transfer_p50;
+  const sizeHtml = `<div><p class="aw-h">Size</p>` + aggTable([
+    { label: "", cls: "aw-k", cell: (x) => x.name }, { label: "p50", num: true, cls: "lead", cell: (x) => kb(x.p50) }, { label: "p75", num: true, cell: (x) => kb(x.p75) }, ...mine,
+  ], [{ name: "Transferred", p50: r.transfer_p50, p75: r.transfer_p75, mine: kb(me?.transfer) }, { name: "Decoded", p50: r.decoded_p50, p75: r.decoded_p75, mine: kb(me?.decoded) }]) +
+    `<p class="aw-stats">Network requests only (a cached one transfers 0).${ratio >= 1.2 ? ` Decoded is about ${ratio.toFixed(1)}× the transfer at p50.` : ""}</p></div>`;
+  return `<p class="aw-url">${escHtml(r.domain + r.path)}</p><dl class="report-context">${facts.map(([k, v]) => `<div><dt>${escHtml(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>` +
+    `<div class="aw-dgrid">${timingHtml}${phaseHtml}${sizeHtml}</div>`;
+}
+
+function renderAllLoads() {
+  const note = document.getElementById("aw-note");
+  if (!PR || !PR.rows.length) {
+    note.textContent = "";
+    setSlot("aw-slot", emptyNote(PR ? "No requests were captured on this page's loads." : "Not collected for this page: rerun run-queries.mjs to add it."));
+    return;
+  }
+  note.innerHTML = `Not a real load. Each bar runs from a resource's median start to its median end across the page's ` +
+    `<strong>${fmtInt(PR.total)}</strong> loads; the thin line runs from its p25 start to its p75 end. Resources that never load together can overlap. ` +
+    `Times are from the navigation start; the markers are the page's p50s. Open a resource for its distribution.`;
+  renderAwControls();
+  renderAwTable();
+  const ctl = document.getElementById("aw-ctl"), slot = document.getElementById("aw-slot");
+  ctl.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-k]");
+    if (!b) return;
+    AW[b.dataset.k] = b.dataset.k === "min" ? Number(b.dataset.v) : b.dataset.v;
+    renderAwControls();
+    renderAwTable();
+  });
+  ctl.addEventListener("input", (e) => { if (e.target.classList.contains("aw-q")) { AW.q = e.target.value; renderAwTable(); } });
+  slot.addEventListener("click", (e) => {
+    const tr = e.target.closest(".aw-row");
+    if (!tr) return;
+    const b = tr.querySelector("button"), d = tr.nextElementSibling, open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", String(open));
+    tr.classList.toggle("open", open);
+    d.hidden = !open;
+    if (open && !d.firstElementChild.innerHTML) d.firstElementChild.innerHTML = awDetail(PR.rows[Number(tr.dataset.i)]);
+  });
+}
+renderAllLoads();
+
 // ═══ Tabs ══════════════════════════════════════════════════════════════
-const TABS = ["waterfall", "findings", "tour"];
+const TABS = ["waterfall", "agg", "findings", "tour"];
 function showTab(name) {
   for (const n of TABS) {
     const on = n === name, b = document.getElementById("t-" + n);

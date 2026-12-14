@@ -1,0 +1,66 @@
+// Every resource this page's loads fetch, one row each, for the "All loads" tab:
+// how many loads fetch it and its timing percentiles. A load is a page instance
+// with a hard navigation; its requests are the action's plus the page instance's
+// unattributed ones (the same set as tour-requests.dql, across every load).
+// Times are ms from the navigation start; percentiles are over every request.
+fetch user.events, from: {{.timeframe}}
+| filter frontend.name == "{{.frontend}}"
+| filter page.detected_name == "{{.page}}"
+| filter characteristics.has_request == true
+| filter dt.rum.user_type == "real_user"
+| join [
+    fetch user.events, from: {{.timeframe}}
+    | filter frontend.name == "{{.frontend}}"
+    | filter page.detected_name == "{{.page}}"
+    | filter characteristics.has_user_action == true
+    | filter user_action.type == "hard_navigation"
+    | filter dt.rum.user_type == "real_user"
+    | summarize ua = takeFirst(user_action.instance_id), by: {page.instance_id, dt.rum.session.id}
+  ], on: {page.instance_id, dt.rum.session.id}, prefix: "nav."
+| filter isNull(user_action.instance_id) OR user_action.instance_id == nav.ua
+| fieldsAdd st = toDouble(performance.start_time) / 1000000
+// ponytail: the first 60 s of each load only; polling past that would drag the start percentiles. Raise it for slow pages.
+| filter st >= 0 AND st < 60000
+// IDs in paths (UUIDs, long numbers) would split one resource into thousands of rows, and a build hash
+// after "-" or "." into one row per deploy. A file named only by its hash is a different file: it stays.
+| fieldsAdd path = replacePattern(replacePattern(replacePattern(url.path, "'-'XDIGIT{16,}", "-*"), "'.'XDIGIT{16,}", ".*"), "(UUIDSTRING|DIGIT{4,})", "*"),
+            is_nav = performance.initiator_type == "navigation",
+            fs = toDouble(performance.fetch_start) / 1000000, ce = toDouble(performance.connect_end) / 1000000,
+            dls = toDouble(performance.domain_lookup_start) / 1000000, rq = toDouble(performance.request_start) / 1000000,
+            rs = toDouble(performance.response_start) / 1000000, re = toDouble(performance.response_end) / 1000000,
+            tx = toLong(performance.transfer_size), dec = toLong(performance.decoded_body_size),
+            code = toLong(http.response.status_code)
+// A navigation entry's duration runs to loadEventEnd; the document itself is done at responseEnd.
+| fieldsAdd dur = if(is_nav AND re > 0, re - st, else: toDouble(duration) / 1000000),
+            // Phases exist only where the timings are exposed (same origin, or Timing-Allow-Origin).
+            stall = if(rq > 0, rq - if(ce > fs, ce, else: fs)),
+            conn = if(ce > 0 AND dls > 0, ce - dls),
+            wait = if(rq > 0 AND rs > 0, rs - rq),
+            recv = if(rs > 0 AND re > 0, re - rs)
+| fieldsAdd end = st + dur
+| summarize
+    loads = countDistinct(page.instance_id),
+    requests = count(),
+    provider = takeFirst(url.provider),
+    protocols = collectDistinct(performance.next_hop_protocol),
+    start_p10 = percentile(st, 10), start_p25 = percentile(st, 25), start_p50 = percentile(st, 50),
+    start_p75 = percentile(st, 75), start_p90 = percentile(st, 90), start_p95 = percentile(st, 95),
+    end_p25 = percentile(end, 25), end_p50 = percentile(end, 50), end_p75 = percentile(end, 75),
+    dur_p10 = percentile(dur, 10), dur_p25 = percentile(dur, 25), dur_p50 = percentile(dur, 50),
+    dur_p75 = percentile(dur, 75), dur_p90 = percentile(dur, 90), dur_p95 = percentile(dur, 95),
+    timed = countIf(rq > 0),
+    stall_p50 = percentile(stall, 50), stall_p75 = percentile(stall, 75),
+    conn_p50 = percentile(conn, 50), conn_p75 = percentile(conn, 75), conn_share = countIf(conn > 0),
+    wait_p50 = percentile(wait, 50), wait_p75 = percentile(wait, 75),
+    recv_p50 = percentile(recv, 50), recv_p75 = percentile(recv, 75),
+    transfer_p50 = percentile(if(tx > 0, tx), 50), transfer_p75 = percentile(if(tx > 0, tx), 75),
+    decoded_p50 = percentile(if(dec > 0, dec), 50), decoded_p75 = percentile(if(dec > 0, dec), 75),
+    cached = countIf(performance.delivery_type == "cache" OR (tx == 0 AND dec > 0)),
+    hidden = countIf(tx == 0 AND coalesce(dec, 0) == 0 AND performance.delivery_type != "cache"),
+    blocking = countIf(performance.render_blocking_status == "blocking"),
+    blocking_known = countIf(isNotNull(performance.render_blocking_status)),
+    failed = countIf(characteristics.has_failed_request == true),
+    s4xx = countIf(code >= 400 AND code < 500), s5xx = countIf(code >= 500),
+    by: {url.domain, path, performance.initiator_type}
+| sort loads desc
+| limit 300
