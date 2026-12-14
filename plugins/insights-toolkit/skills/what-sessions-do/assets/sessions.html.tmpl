@@ -4,15 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>__TITLE__</title>
+<script>
+// The report's theme: "auto" follows the host's data-theme (Dynatrace Pages sets it), else the OS.
+window.themeMode = "auto";
+window.applyTheme = () => {
+  const d = document.documentElement, host = d.dataset.theme;
+  d.dataset.ui = themeMode !== "auto" ? themeMode : host === "dark" || host === "light" ? host : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+applyTheme();
+</script>
 <script>__D3_LIBS__</script>
 <script>__CORE_JS__</script>
 <style>
 :root {
   --bg: #ffffff; --rail: #f6f6f9; --panel: #f2f2f6; --ink: #2c2d4d; --ink2: #595a7d; --ink3: #8a8ca5; --line: #e4e5ec; --hair: #eeeff4;
   --accent: #0057bf; --accent-soft: #e9f1fc; --critical: #d40036; --nav: #b4b6c7; --ended: #6b6d86;
+  --card: #ffffff; --shade: 25 25 44; --notice-ink: #6b4e00; --notice-bg: #fff6dc; --switch-off: #c9cad8;
+  --tip-bg: #19192c; --tip-ink: #ffffff; --tip-ink2: #c3c4d8; --path: #c3c5d3; --act: #45465e; --other: #a3a5b8;
+  --mix1: #2b6fc4; --mix2: #123f80; --mix3: #0a2550; --mix0: #dadbe4; --mix-ink: #ffffff; --mix0-ink: #2c2d4d;
+  --c0: #0057bf; --c1: #d55d00; --c2: #008758; --c3: #eb009b; --c4: #af7e00; --c5: #0098a5; --c6: #8e5fff; --c7: #409f00;
+  color-scheme: light;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
   --t1: 140ms; --t2: 260ms; --t3: 520ms;
+}
+@media screen {
+  html[data-ui="dark"] {
+    --bg: #16161d; --rail: #1b1b22; --panel: #22222b; --ink: #ebebee; --ink2: #b1b1b7; --ink3: #8b8c96; --line: #3f3f47; --hair: #2a2a33;
+    --accent: #85b3ff; --accent-soft: #1e2a44; --critical: #ff918d; --nav: #5d5f73; --ended: #9a9cb2;
+    --card: #24242d; --shade: 0 0 0; --notice-ink: #f0c96b; --notice-bg: #3a3016; --switch-off: #4a4b58;
+    --tip-bg: #ebebee; --tip-ink: #16161d; --tip-ink2: #4a4b5c; --path: #4b4d5e; --act: #a9abc4; --other: #6e7085;
+    --mix1: #3d7be0; --mix2: #2a5bb0; --mix3: #1d3f7d; --mix0: #3f3f47; --mix-ink: #ffffff; --mix0-ink: #ebebee;
+    --c0: #6ea2ff; --c1: #ff8a3d; --c2: #2fbf86; --c3: #ff5cc8; --c4: #e0b13a; --c5: #2cc4d0; --c6: #a98bff; --c7: #7ccc33;
+    color-scheme: dark;
+  }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -25,24 +50,26 @@ a { color: inherit; text-decoration: none; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .hn { display: inline-flex; align-items: center; gap: 0.5em; min-width: 0; }
 .hn .swatch { width: 0.55em; height: 0.55em; border-radius: 0.14em; }
-kbd { font: 11px/1.6 var(--mono); color: var(--ink2); background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+kbd { font: 11px/1.6 var(--mono); color: var(--ink2); background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
 
 .app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
 .rail { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--rail); border-right: 1px solid var(--line); padding: 28px 14px 18px; display: flex; flex-direction: column; gap: 22px; }
 .rail .app-name { font-size: 16px; font-weight: 600; line-height: 1.3; padding: 0 10px; overflow-wrap: anywhere; }
 .rail .app-meta { font-size: 12px; color: var(--ink2); padding: 3px 10px 0; }
 .rail nav { position: relative; display: flex; flex-direction: column; gap: 1px; }
-.rail .ind { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(44, 45, 77, 0.08), 0 0 0 1px var(--line); transition: transform var(--t3) var(--ease), height var(--t3) var(--ease), opacity var(--t2); pointer-events: none; }
+.rail .ind { position: absolute; left: 0; right: 0; top: 0; height: 0; background: var(--card); border-radius: 6px; box-shadow: 0 1px 2px rgb(var(--shade) / 0.08), 0 0 0 1px var(--line); transition: transform var(--t3) var(--ease), height var(--t3) var(--ease), opacity var(--t2); pointer-events: none; }
 .rail a.item { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; font-size: 14px; color: var(--ink2); transition: color var(--t1); }
 .rail a.item:hover { color: var(--ink); }
 .rail a.item[aria-current] { color: var(--ink); font-weight: 600; }
-.rail a.item .n { margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--ink3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.rail a.item .n { flex: none; white-space: nowrap; margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--ink3); font-weight: 400; font-variant-numeric: tabular-nums; }
 .rail a.item .hn { overflow: hidden; } .rail a.item .hn span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail a.task { font-size: 13px; padding-top: 6px; padding-bottom: 6px; }
 .rail .group { font-size: 12px; font-weight: 600; color: var(--ink3); padding: 14px 10px 4px; }
 .rail .gap { height: 14px; }
-.rail .search { margin-top: auto; display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink3); cursor: pointer; text-align: left; transition: border-color var(--t1), color var(--t1); }
+.rail .search { margin-top: auto; display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink3); cursor: pointer; text-align: left; transition: border-color var(--t1), color var(--t1); }
 .rail .search:hover { border-color: var(--ink3); color: var(--ink2); }
+.rail .theme { width: 100%; margin: 8px 0 14px; border: 1px solid var(--line); background: none; border-radius: 8px; padding: 7px 10px; font: 13px var(--sans); color: var(--ink2); cursor: pointer; text-align: left; }
+.rail .theme:hover { border-color: var(--ink3); }
 .rail .search kbd { margin-left: auto; }
 .rail .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--ink3); padding: 0 6px; }
 .rail .keys span:nth-child(odd) { display: flex; gap: 3px; }
@@ -61,7 +88,7 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
 .label { font-size: 13px; font-weight: 600; color: var(--ink2); margin: 0 0 6px; }
 .block { margin-top: 56px; }
 .block.rule { padding-top: 28px; border-top: 1px solid var(--line); }
-.notice { margin-top: 20px; font-size: 13px; color: #6b4e00; background: #fff6dc; border-radius: 6px; padding: 10px 14px; max-width: 780px; }
+.notice { margin-top: 20px; font-size: 13px; color: var(--notice-ink); background: var(--notice-bg); border-radius: 6px; padding: 10px 14px; max-width: 780px; }
 footer.foot { margin-top: 64px; font-size: 12px; color: var(--ink3); }
 
 .intro .rise { animation: rise var(--t3) var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
@@ -127,8 +154,8 @@ footer.foot { margin-top: 64px; font-size: 12px; color: var(--ink3); }
 .trace-info.idle { color: var(--ink3); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 14px 0 6px; }
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; color: var(--ink2); }
-.switch input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: #c9cad8; position: relative; margin: 0; cursor: pointer; flex: none; transition: background var(--t2) var(--ease); }
-.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform var(--t2) var(--ease); }
+.switch input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: var(--switch-off); position: relative; margin: 0; cursor: pointer; flex: none; transition: background var(--t2) var(--ease); }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: transform var(--t2) var(--ease); }
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { transform: translateX(12px); }
 
@@ -197,7 +224,7 @@ a.chip:hover { border-color: var(--ink3); background: var(--panel); }
 .seg button { position: relative; z-index: 1; border: 0; background: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; color: var(--ink2); cursor: pointer; transition: color var(--t1); }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-selected="true"] { color: var(--ink); }
-.seg .ind { position: absolute; top: 3px; left: 0; height: 0; width: 0; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(44, 45, 77, 0.14); transition: transform var(--t3) var(--ease), width var(--t3) var(--ease); }
+.seg .ind { position: absolute; top: 3px; left: 0; height: 0; width: 0; background: var(--card); border-radius: 6px; box-shadow: 0 1px 2px rgb(var(--shade) / 0.14); transition: transform var(--t3) var(--ease), width var(--t3) var(--ease); }
 .pane > p { font-size: 14px; color: var(--ink2); max-width: 820px; margin: 10px 0; }
 .pane h3 { margin-top: 28px; }
 .scroll { overflow-x: auto; }
@@ -211,11 +238,11 @@ code { font: 12px var(--mono); color: var(--ink2); word-break: break-all; }
 .pages div { display: flex; justify-content: space-between; gap: 16px; max-width: 560px; }
 .pages span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#pal { width: min(640px, 92vw); padding: 0; border: 0; border-radius: 12px; box-shadow: 0 24px 64px rgba(25, 25, 44, 0.24), 0 0 0 1px rgba(25, 25, 44, 0.06); margin-top: 14vh; color: var(--ink); overflow: hidden; }
+#pal { width: min(640px, 92vw); padding: 0; border: 0; border-radius: 12px; box-shadow: 0 24px 64px rgb(var(--shade) / 0.24), 0 0 0 1px var(--line); margin-top: 14vh; color: var(--ink); background: var(--card); overflow: hidden; }
 #pal[open] { animation: palin var(--t2) var(--ease); }
-#pal::backdrop { background: rgba(25, 25, 44, 0.28); animation: fadein var(--t2) var(--ease); }
+#pal::backdrop { background: rgb(25 25 44 / 0.4); animation: fadein var(--t2) var(--ease); }
 @keyframes palin { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
-#pal-q { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 18px 20px; font: 16px var(--sans); color: var(--ink); outline: none; }
+#pal-q { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 18px 20px; font: 16px var(--sans); color: var(--ink); background: transparent; outline: none; }
 #pal-list { list-style: none; margin: 0; padding: 6px; max-height: min(420px, 60vh); overflow-y: auto; }
 #pal-list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 #pal-list li[aria-selected="true"] { background: var(--accent-soft); }
@@ -226,9 +253,9 @@ code { font: 12px var(--mono); color: var(--ink2); word-break: break-all; }
 #pal-list li.empty { color: var(--ink3); cursor: default; }
 .pal-foot { display: flex; gap: 16px; font-size: 12px; color: var(--ink3); padding: 8px 16px; border-top: 1px solid var(--line); background: var(--rail); }
 
-#tip { position: fixed; z-index: 10; pointer-events: none; background: #19192c; color: #fff; font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; max-width: 340px; box-shadow: 0 4px 20px rgba(25, 25, 44, 0.18); opacity: 0; transform: translateY(3px); transition: opacity var(--t1), transform var(--t1); }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--tip-bg); color: var(--tip-ink); font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; max-width: 340px; box-shadow: 0 4px 20px rgb(var(--shade) / 0.18); opacity: 0; transform: translateY(3px); transition: opacity var(--t1), transform var(--t1); }
 #tip.on { opacity: 1; transform: none; }
-#tip b { font-weight: 600; } #tip .t2 { color: #c3c4d8; overflow-wrap: anywhere; }
+#tip b { font-weight: 600; } #tip .t2 { color: var(--tip-ink2); overflow-wrap: anywhere; }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(*) { animation-duration: var(--t3); animation-timing-function: var(--ease); }
@@ -298,12 +325,12 @@ const W = D.workflow, term = W ? "step" : "task", Term = W ? "Step" : "Task";
 const unit = W ? "attempt" : "session", aUnit = W ? "an attempt" : "a session", units = W ? "attempts" : "sessions", Units = W ? "Attempts" : "Sessions";
 const KIND = W ? "Kind of attempt" : "Kind of session", KINDS = W ? "Kinds of attempt" : "Kinds of session";
 
-const PALETTE = ["#0057bf", "#d55d00", "#008758", "#eb009b", "#af7e00", "#0098a5", "#8e5fff", "#409f00"];
-const ACT = "#45465e";
+const PALETTE = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `var(--c${i})`);
+const ACT = "var(--act)";
 const kindOf = new Map(D.rules.map((r) => [r.name, r.kind]));
-const taskColor = new Map(D.tasks.map((t, i) => [t.name, PALETTE[i] || "#82878b"]));
+const taskColor = new Map(D.tasks.map((t, i) => [t.name, PALETTE[i] || "var(--ink3)"]));
 const ENDS = /^(Session ended|Started over)$/;
-const hexOf = (name) => taskColor.get(name) || (kindOf.get(name) === "error" ? "#d40036" : ENDS.test(name) ? "#6b6d86" : "#b4b6c7");
+const hexOf = (name) => taskColor.get(name) || (kindOf.get(name) === "error" ? "var(--critical)" : ENDS.test(name) ? "var(--ended)" : "var(--nav)");
 const colorOf = hexOf;
 const taskRank = new Map(D.rules.map((r, i) => [r.name, i]));
 const TASKS = D.tasks.filter((t) => D.visits.some((v) => v.name === t.name));
@@ -352,7 +379,7 @@ const hn = (name, color) => { const e = h("span", "hn"); e.append(swatch(color),
 const dotsFor = (taskSet, name) => {
   const d = h("span", "dots");
   for (const t of taskSet.slice(0, 5)) d.append(swatch(colorOf(t), "dot"));
-  if (!taskSet.length) { const x = h("span", "dot"); x.style.cssText = name === "Error pages only" ? "background:#d40036" : "background:transparent;box-shadow:inset 0 0 0 1.5px #b4b6c7"; d.append(x); }
+  if (!taskSet.length) { const x = h("span", "dot"); x.style.cssText = name === "Error pages only" ? "background:var(--critical)" : "background:transparent;box-shadow:inset 0 0 0 1.5px var(--nav)"; d.append(x); }
   return d;
 };
 function link(href, cls, kids, hero) {
@@ -479,7 +506,7 @@ function sankeyChart(chart, info) {
     const colX = new Map(nodes.map((n) => [n.layer, n.x0])), lastLayer = Math.max(...colX.keys());
     const spacing = lastLayer ? Wd / lastLayer : Wd;
     const fit = (name, layer) => shorten(name, layer === lastLayer ? 34 : Math.max(8, Math.floor((spacing - 34) / 6.6)));
-    const gL = s("g"), gT = s("g", { class: "trace", "pointer-events": "none" }), gN = s("g"), gX = s("g", { class: "labels" }), defs = s("defs");
+    const gL = s("g"), gT = s("g", { class: "trace", "pointer-events": "none" }), gN = s("g"), gX = s("g", { class: "labels" }), gH = s("g"), defs = s("defs");
     for (const [layer, x] of colX) gX.append(s("text", { class: "col", x, y: -14 }, o.colLabel(layer)));
     const linkEls = [], nodeEls = [];
     let pinned = null;
@@ -529,15 +556,19 @@ function sankeyChart(chart, info) {
       const hg = Math.max(1, n.y1 - n.y0), target = { node: n }, els = [];
       const rect = s("rect", { x: n.x0, y: n.y0, width: n.x1 - n.x0, height: hg, rx: 2, fill: o.color(n), ...(n.kind === "exit" && { "fill-opacity": 0.25, stroke: o.color(n), "stroke-width": 1.5 }), tabindex: 0, "aria-label": `${n.kind === "other" ? "Other pages" : n.label}: ${pct1(n.value / total)}` });
       bind(rect, target); gN.append(rect); els.push(rect);
+      // A bar can be 1px tall: hover a padded box over it, and name the node in a tooltip, since small bars get no label.
+      const pad = Math.max(0, (12 - hg) / 2), hit = s("rect", { x: n.x0 - 4, y: n.y0 - pad, width: n.x1 - n.x0 + 8, height: hg + 2 * pad, fill: "transparent" });
+      bind(hit, target); gH.append(hit);
+      for (const e of [rect, hit]) tipOn(e, () => [n.kind === "other" ? "Other" : n.kind === "exit" ? `→ ${n.label}` : n.label, `${fmt(n.value)} ${o.noun} (${pct1(n.value / total)})`, n.kind === "other" ? otherPages(n.members) : null]);
       if (hg >= 7) {
         const name = n.kind === "other" ? `Other (${fmt(n.members.size)})` : n.kind === "exit" ? `→ ${n.label}` : n.label;
-        const text = s("text", { class: "node", x: n.x1 + 6, y: n.y0 + hg / 2, dy: "0.35em", fill: "#2c2d4d" });
-        text.append(s("tspan", { "font-weight": 600 }, pct(n.value / total)), s("tspan", { fill: "#595a7d" }, " " + fit(name, n.layer)), s("title", {}, name));
+        const text = s("text", { class: "node", x: n.x1 + 6, y: n.y0 + hg / 2, dy: "0.35em", fill: "var(--ink)" });
+        text.append(s("tspan", { "font-weight": 600 }, pct(n.value / total)), s("tspan", { fill: "var(--ink2)" }, " " + fit(name, n.layer)), s("title", {}, name));
         bind(text, target); gX.append(text); els.push(text);
       }
       nodeEls.push({ n, els, rect });
     }
-    svg.append(defs, gL, gT, gN, gX);
+    svg.append(defs, gL, gT, gN, gX, gH);
     chart.append(svg);
     cur = { show: (t, pin) => { pinned = pin ? t : null; show(t); }, clear: () => { pinned = null; clear(); } };
     const geo = { nodes: new Map(nodeEls.map(({ n }) => [n.id, [n.x0, n.y0, n.y1]])), links: new Map(linkEls.map(({ l }) => [l.source.id + ">" + l.target.id, [l.source.x1, l.target.x0, l.y0, l.y1, l.width]])) };
@@ -577,16 +608,16 @@ function example(e) {
   const svg = s("svg", { class: "lanes", width: Wd + (e.more ? 60 : 0), height: Ht + 4, role: "img", "aria-label": e.steps.map(laneOf).join(", ") });
   lanes.forEach((l, i) => {
     const y = i * lh + lh / 2;
-    svg.append(s("line", { x1: LW, x2: Wd, y1: y, y2: y, stroke: "#eeeff4" }), s("text", { x: LW - 8, y, dy: "0.35em", "text-anchor": "end" }, shorten(pageLabel(l), 32)));
+    svg.append(s("line", { x1: LW, x2: Wd, y1: y, y2: y, stroke: "var(--hair)" }), s("text", { x: LW - 8, y, dy: "0.35em", "text-anchor": "end" }, shorten(pageLabel(l), 32)));
   });
   const pts = e.steps.map((st, i) => [LW + 12 + i * step, lanes.indexOf(laneOf(st)) * lh + lh / 2]);
-  svg.append(s("polyline", { class: "path", pathLength: 1, points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "#c3c5d3", "stroke-width": 1.5, "stroke-linejoin": "round" }));
+  svg.append(s("polyline", { class: "path", pathLength: 1, points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "var(--path)", "stroke-width": 1.5, "stroke-linejoin": "round" }));
   e.steps.forEach(([, , , acts], i) => {
     const room = Math.max(1, Math.floor((step - 8) / 3));
     for (let k = 0; k < Math.min(acts, room); k++) svg.append(s("line", { class: "pt", style: `--d:${delay(i)}`, x1: pts[i][0] + 6 + 3 * k, x2: pts[i][0] + 6 + 3 * k, y1: pts[i][1] - 4, y2: pts[i][1] + 4, stroke: ACT, "stroke-width": 1.2 }));
   });
   e.steps.forEach(([name, page, passed, acts], i) => {
-    const c = s("circle", { class: "pt", style: `--d:${delay(i)}`, cx: pts[i][0], cy: pts[i][1], r: 4, fill: hexOf(passed ? "Navigation" : name), stroke: "#fff", "stroke-width": 1.5 });
+    const c = s("circle", { class: "pt", style: `--d:${delay(i)}`, cx: pts[i][0], cy: pts[i][1], r: 4, fill: hexOf(passed ? "Navigation" : name), stroke: "var(--bg)", "stroke-width": 1.5 });
     tipOn(c, `${i + 1}. ${passed ? `${name}, passed through` : name}`, pageLabel(page), acts ? `${acts} ${acts === 1 ? "action" : "actions"}` : null);
     svg.append(c);
   });
@@ -620,7 +651,7 @@ VIEWS.overview = {
       : [[fmt(D.units), "sessions"], [fmt(D.pageViews), "page views"], [String(D.tasks.length), D.tasks.length === 1 ? "task" : "tasks"], [String(COVER), "kinds cover 80% of sessions"]]), i++));
     if (!W) {
       const wrap = h("div");
-      const segs = [["One task", D.mix.one, "#2b6fc4", "#fff"], ["Two tasks", D.mix.two, "#123f80", "#fff"], ["Three or more", D.mix.more, "#0a2550", "#fff"], ["No task", D.mix.none, "#dadbe4", "#2c2d4d"]].filter((x) => x[1] > 0);
+      const segs = [["One task", D.mix.one, "var(--mix1)", "var(--mix-ink)"], ["Two tasks", D.mix.two, "var(--mix2)", "var(--mix-ink)"], ["Three or more", D.mix.more, "var(--mix3)", "var(--mix-ink)"], ["No task", D.mix.none, "var(--mix0)", "var(--mix0-ink)"]].filter((x) => x[1] > 0);
       const mix = h("div", "mix grow"), legend = h("div", "legend");
       for (const [label, n, bg, ink] of segs) {
         const d = h("div");
@@ -647,7 +678,7 @@ VIEWS.overview = {
       const sec = h("section", "block rule");
       sec.append(h("div", "label", "Why people come"), h("h2", null, tasksTitle()), h("p", "sub", `Each bar is the share of ${units} that included the task. The solid part did only that task. A ${unit} can include several tasks, so the bars add up to more than 100%. Pick a task to open it.`));
       const lg = h("div", "legend");
-      for (const [label, op] of [["Only this task", 1], ["With other tasks", 0.35]]) { const l = h("span"), sw = swatch("#595a7d"); sw.style.opacity = op; l.append(sw, document.createTextNode(label)); lg.append(l); }
+      for (const [label, op] of [["Only this task", 1], ["With other tasks", 0.35]]) { const l = h("span"), sw = swatch("var(--ink2)"); sw.style.opacity = op; l.append(sw, document.createTextNode(label)); lg.append(l); }
       sec.append(lg);
       const max = Math.max(...D.tasks.map((t) => t.units));
       sec.append(bars("", D.tasks.map((t) => {
@@ -703,7 +734,7 @@ VIEWS.flow = {
     C.draw(SankeyCore.buildVisits(F.paths, F.tasks, F.ends, F.depth, 12), {
       total: D.units, endRoom: 140, noun: units, aria: `Flow of ${units} between ${term}s`, idle: `Hover over a ${term} to follow the ${units} that went through it.`, empty: `No ${units} did a ${term}.`,
       colLabel: (l) => l ? (l < F.depth ? `Move ${l}` : "Then") : `First ${term}`,
-      color: (n) => n.kind === "view" ? hexOf(n.label) : "#a3a5b8",
+      color: (n) => n.kind === "view" ? hexOf(n.label) : "var(--other)",
       describe: (t) => t.node ? (t.node.kind === "exit" ? `${t.node.label === "Started over" ? "started over" : `ended the ${unit}`} ${t.node.layer === 1 ? `without moving on from their first ${term}` : `after ${t.node.layer - 1} move${t.node.layer > 2 ? "s" : ""}`}` : t.node.kind === "cont" ? `kept moving between ${term}s after ${F.depth - 1} moves` : t.node.layer ? `went to ${t.node.label} on move ${t.node.layer}` : `started with ${t.node.label}`) : `went from ${t.link.source.label} to ${t.link.target.label}`,
       onShow: (t) => { for (const [p, b] of btns) b.setAttribute("aria-pressed", String(!!(t && t.custom && t.custom.key === p))); },
     });
@@ -904,7 +935,7 @@ function taskPage(body, t, i, q, print) {
       idle: `Hover over a page${withActs() ? " or action" : ""} to follow the visits through it, or pick one in the lists above.`,
       empty: "Every visit saw one page. Include one-page visits to see them.",
       colLabel: (l) => l === 0 ? "First page" : l >= VISIT_COLS ? "Next" : `${withActs() ? "Step" : "Page"} ${l + 1}`,
-      color: (n) => n.kind === "exit" ? hexOf(n.label) : n.kind === "view" ? color : n.kind === "action" ? ACT : "#8a8ca5",
+      color: (n) => n.kind === "exit" ? hexOf(n.label) : n.kind === "view" ? color : n.kind === "action" ? ACT : "var(--ink3)",
       describe: (x) => x.node ? (x.node.kind === "exit" ? (ENDS.test(x.node.label) ? `then ${x.node.label.toLowerCase()}` : `then went to ${x.node.label}`) : x.node.kind === "cont" ? `went past ${step()} ${VISIT_COLS}` : x.node.kind === "action" ? `did ${x.node.label}` : `passed through ${x.node.kind === "other" ? otherPages(x.node.members) : x.node.label}`) : x.link.target.kind === "exit" ? (ENDS.test(x.link.target.label) ? `${x.link.target.label.toLowerCase()} after ${x.link.source.label}` : `left ${t.name} for ${x.link.target.label} after ${x.link.source.label}`) : `went from ${x.link.source.label} to ${x.link.target.label}`,
       onShow: (tg) => { const key = !tg ? null : tg.custom ? tg.custom.key : tg.node ? viewOfNode(tg.node) : null; for (const b of barSets) b.mark(key); },
     }, mode);
@@ -1056,7 +1087,15 @@ function buildRail() {
   const keys = h("div", "keys");
   const key = (ks, label) => { const a = h("span"); for (const k of ks) a.append(h("kbd", null, k)); keys.append(a, h("span", null, label)); };
   key(["1", "5"], "sections"); key(["j", "k"], "next, previous"); key(["/"], "search");
-  rail.append(top, nav, search, keys);
+  const theme = h("button", "theme"), label = { auto: "Auto", light: "Light", dark: "Dark" };
+  const showTheme = () => { theme.textContent = `Theme: ${label[themeMode]}${themeMode === "auto" ? ` (${document.documentElement.dataset.ui})` : ""}`; };
+  theme.title = "Switch between automatic, light and dark";
+  theme.onclick = () => { themeMode = { auto: "light", light: "dark", dark: "auto" }[themeMode]; applyTheme(); showTheme(); };
+  const follow = () => { applyTheme(); showTheme(); };
+  new MutationObserver(follow).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", follow);
+  showTheme();
+  rail.append(top, nav, search, theme, keys);
 }
 function markRail(r) {
   const key = r.view === "tasks" ? `tasks/${clamp(r.id, TASKS.length)}` : r.view;
