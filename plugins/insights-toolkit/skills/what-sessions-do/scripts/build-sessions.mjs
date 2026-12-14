@@ -74,7 +74,7 @@ const EXAMPLES_PER_CATEGORY = 6;
 const VISIT_DEPTH = 6;
 const FLOW_DEPTH = 4;
 const MIN_ACTIVE_S = 10;
-const KINDS = ["task", "glue", "signin", "error"];
+const KINDS = ["task", "core", "signin", "error", "exclude"];
 const STATIC_FILE = /\.(js|mjs|css|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|map|json)$/i;
 
 const time = (t) => { const ms = Date.parse(t); return Number.isNaN(ms) ? 0 : ms; };
@@ -92,11 +92,13 @@ export function parseMap(json) {
     if (typeof m.match !== "string" || typeof m.as !== "string") throw new Error(`bad merge entry: ${JSON.stringify(m)}`);
     return { match: m.match, as: m.as, re: new RegExp(m.match, "i"), seen: new Map() };
   });
+  const taskNames = new Set(items.filter((t) => t.kind === "task").map((t) => t.name));
   const actions = (json.actions || []).map((a) => {
-    if (typeof a.match !== "string" || (!a.noise && (typeof a.name !== "string" || !a.name.trim()))) throw new Error(`bad action entry (needs match, and name or noise): ${JSON.stringify(a)}`);
-    return { match: a.match, re: new RegExp(a.match, "i"), name: a.noise ? null : a.name, noise: !!a.noise, n: 0 };
+    if ((typeof a.match === "string") === (typeof a.element === "string") || (!a.noise && (typeof a.name !== "string" || !a.name.trim()))) throw new Error(`bad action entry (needs match or element, and name or noise): ${JSON.stringify(a)}`);
+    if (a.task != null && !taskNames.has(a.task)) throw new Error(`action "${a.name}" names task "${a.task}", which no task rule defines`);
+    return { match: a.match ?? null, element: a.element ?? null, re: new RegExp(a.match ?? a.element, "i"), name: a.noise ? null : a.name, task: a.noise ? null : a.task ?? null, noise: !!a.noise, n: 0 };
   });
-  return { items, merges, actions, builtinNoise: 0, unmatched: new Map(), restart: json.restart ? new RegExp(json.restart, "i") : null, restartText: json.restart || null };
+  return { items, merges, actions, builtinNoise: 0, unmatched: new Map(), unmatchedNames: new Map(), ignored: 0, restart: json.restart ? new RegExp(json.restart, "i") : null, restartText: json.restart || null };
 }
 
 export function requestOf(raw) {
@@ -105,19 +107,29 @@ export function requestOf(raw) {
   return `${method} ${normalizeView(path).replace(/\/[^/]*<masked>[^/]*/g, "/{id}")}`;
 }
 
-export function classifyAction(map, reqs) {
-  let label = null, rank = Infinity, unmatched = false, any = false;
+// An action is judged by its first-party API requests; only when it has none does its
+// user_action.name decide. With neither, it is ignored: icon loads and analytics are not user work.
+export function classifyAction(map, { reqs, name }) {
+  let rule = null, api = false;
   for (const raw of reqs || []) {
     if (!raw) continue;
-    any = true;
     const r = requestOf(raw);
     if (!r) { map.builtinNoise++; continue; }
-    const k = map.actions.findIndex((a) => a.re.test(r));
-    if (k < 0) { unmatched = true; inc(map.unmatched, r); continue; }
+    const k = map.actions.findIndex((a) => a.match && a.re.test(r));
+    if (k < 0) { api = true; inc(map.unmatched, r); continue; }
     map.actions[k].n++;
-    if (!map.actions[k].noise && k < rank) { rank = k; label = map.actions[k].name; }
+    if (map.actions[k].noise) continue;
+    api = true;
+    if (!rule || k < map.actions.indexOf(rule)) rule = map.actions[k];
   }
-  return { label, engaging: !any || label != null || unmatched };
+  if (!api && name) {
+    const a = map.actions.find((x) => x.element && x.re.test(name));
+    if (a) { a.n++; if (!a.noise) rule = a; }
+    else inc(map.unmatchedNames, name);
+  }
+  const engaging = api || rule != null;
+  if (!engaging) map.ignored++;
+  return { label: rule?.name ?? null, task: rule?.task ?? null, engaging };
 }
 
 export function pageOf(map, raw) {
@@ -140,7 +152,7 @@ function templateCandidates(vol, minKids = 5) {
     .sort((a, b) => b.kids.length - a.kids.length);
 }
 
-const UNMAPPED = { name: "Unmapped", kind: "glue" };
+const UNMAPPED = { name: "Unmapped", kind: "core" };
 const classify = (map, p) => map.items.find((x) => x.re.test(p)) || UNMAPPED;
 
 export function toSessions(rows, map, sessionInfo = new Map(), engagement = new Map()) {
@@ -149,12 +161,16 @@ export function toSessions(rows, map, sessionInfo = new Map(), engagement = new 
     const info = sessionInfo.get(r.session_id) || {};
     if (info.synthetic) continue;
     const eng = engagement.get(r.session_id);
-    const steps = (r.views || []).filter((v) => v["view.name"]).sort((a, b) => time(a.timestamp) - time(b.timestamp))
-      .map((v) => {
-        const p = pageOf(map, v["view.name"]), c = classify(map, p);
-        const fg = eng?.fg.get(v.instance) ?? null, acts = (eng?.acts.get(v.instance) || []).map((reqs) => classifyAction(map, reqs));
-        return { p, ts: time(v.timestamp), type: v.type, name: c.name, kind: c.kind, fg, acts };
-      });
+    const steps = [];
+    for (const v of (r.views || []).filter((x) => x["view.name"]).sort((a, b) => time(a.timestamp) - time(b.timestamp))) {
+      const p = pageOf(map, v["view.name"]), c = classify(map, p), ts = time(v.timestamp);
+      if (c.kind === "exclude") continue;
+      const acts = (eng?.acts.get(v.instance) || []).map((a) => ({ ...classifyAction(map, a), ts: time(a.ts) || ts }));
+      steps.push({ p, ts, type: v.type, rule: c.name, name: c.name, kind: c.kind, fg: eng?.fg.get(v.instance) ?? null, acts: acts.filter((a) => !a.task || a.task === c.name) });
+      // An action whose rule names another task is a visit to that task, made from this page.
+      for (const a of acts) if (a.task && a.task !== c.name) steps.push({ p, ts: a.ts, type: "action", rule: a.task, name: a.task, kind: "task", fg: null, acts: [a] });
+    }
+    steps.sort((a, b) => a.ts - b.ts);
     if (steps.length) out.push({ id: r.session_id, steps, durationS: info.durationS ?? null, errors: info.errors ?? null });
   }
   return out;
@@ -184,8 +200,17 @@ export function engage(unit, minActiveS = MIN_ACTIVE_S) {
     const ok = pages > 1 || seg.some(([x]) => x.acts.some((t) => t.engaging)) || seg.reduce((t, [, i]) => t + active(i), 0) >= minActiveS;
     if (ok) done++; else for (const [, i] of seg) passed.add(i);
   }
-  if (!done) return unit;
-  return unit.map((x, i) => passed.has(i) ? { ...x, kind: "glue", passed: true } : x);
+  return absorbCore(done ? unit.map((x, i) => passed.has(i) ? { ...x, kind: "core", passed: true } : x) : unit);
+}
+
+// Core pages (home, menus, unmapped) have no task of their own: each joins the next task in the
+// unit, or the previous one when no task follows. Passed-through visits stay apart as navigation.
+export function absorbCore(unit) {
+  const out = [...unit];
+  const join = (i, name) => { out[i] = { ...out[i], kind: "task", name, core: true }; };
+  for (let i = out.length - 1, next = null; i >= 0; i--) { if (out[i].kind === "task") next = out[i].name; else if (out[i].kind === "core" && !out[i].passed && next) join(i, next); }
+  for (let i = 0, prev = null; i < out.length; i++) { if (out[i].kind === "task") prev = out[i].name; else if (out[i].kind === "core" && !out[i].passed && prev) join(i, prev); }
+  return out;
 }
 
 export function movement(segs) {
@@ -232,11 +257,12 @@ export function analyze(sessions, map, { minActiveS = MIN_ACTIVE_S } = {}) {
     for (const [ui, steps] of parts.entries()) {
       const c = categorize(steps, map);
       let reloads = 0, repeats = 0;
-      steps.forEach((x, i) => { if (i && x.p === steps[i - 1].p) { if (x.type === "hard_navigation") reloads++; else repeats++; } });
+      const navs = steps.filter((x) => x.type !== "action");
+      navs.forEach((x, i) => { if (i && x.p === navs[i - 1].p) { if (x.type === "hard_navigation") reloads++; else repeats++; } });
       const span = steps.length > 1 ? (steps[steps.length - 1].ts - steps[0].ts) / 1000 : null;
       const firstTask = steps.findIndex((x) => x.kind === "task");
       const signedInAgain = firstTask >= 0 && steps.slice(firstTask).some((x) => x.kind === "signin");
-      units.push({ steps, ...c, signedInAgain, pages: new Set(steps.map((x) => x.p)).size, durationS: map.restart ? span : s.durationS, errors: s.errors, reloads, repeats, end: ui < parts.length - 1 ? "Started over" : "Session ended" });
+      units.push({ steps, ...c, signedInAgain, pages: new Set(navs.map((x) => x.p)).size, durationS: map.restart ? span : s.durationS, errors: s.errors, reloads, repeats, end: ui < parts.length - 1 ? "Started over" : "Session ended" });
     }
   }
   const N = units.length;
@@ -280,10 +306,11 @@ export function analyze(sessions, map, { minActiveS = MIN_ACTIVE_S } = {}) {
   let pv = 0;
   for (const u of units) {
     for (const x of u.steps) {
+      if (x.type === "action") continue;
       pv++;
-      inc(pageViews, x.name);
-      if (!taskPages.has(x.name)) taskPages.set(x.name, new Map());
-      inc(taskPages.get(x.name), x.p);
+      inc(pageViews, x.rule);
+      if (!taskPages.has(x.rule)) taskPages.set(x.rule, new Map());
+      inc(taskPages.get(x.rule), x.p);
     }
     const last = [...u.segs].pop();
     for (const t of u.tasks) {
@@ -401,7 +428,7 @@ export function loadEngagement(file) {
     const fg = new Map(), acts = new Map();
     for (const e of [...(r.events || [])].sort((a, b) => time(a?.ts) - time(b?.ts))) {
       if (!e || !e.view) continue;
-      if ("reqs" in e) { if (!acts.has(e.view)) acts.set(e.view, []); acts.get(e.view).push(e.reqs || []); }
+      if ("reqs" in e) { if (!acts.has(e.view)) acts.set(e.view, []); acts.get(e.view).push({ reqs: e.reqs || [], name: e.name ?? null, ts: e.ts }); }
       else if (e.fg != null) fg.set(e.view, Math.max(fg.get(e.view) || 0, Number(e.fg) / 1e9));
     }
     out.set(r.session_id, { fg, acts });
@@ -423,7 +450,7 @@ function loadSessionInfo(file) {
 
 function selfTest() {
   const map = parseMap({ tasks: [
-    { name: "Error", kind: "error", match: "/error" }, { name: "Home", kind: "glue", match: "^/$" }, { name: "Sign in", kind: "signin", match: "^/login" },
+    { name: "Error", kind: "error", match: "/error" }, { name: "Home", kind: "core", match: "^/$" }, { name: "Sign in", kind: "signin", match: "^/login" },
     { name: "A", kind: "task", match: "^/a" }, { name: "B", kind: "task", match: "^/b" }, { name: "C", kind: "task", match: "^/c" },
   ] });
   const row = (id, ...pages) => ({ session_id: id, views: pages.map((p, i) => ({ "view.name": p, timestamp: new Date(i * 60000).toISOString(), type: "soft_navigation", instance: `${id}-${i}` })) });
@@ -455,15 +482,16 @@ function selfTest() {
   assert.equal(mm.merges[0].seen.size, 2);
   const visitsOf = (VR, t) => { const V = VR.visits.find((v) => v.name === t); return V.paths.flatMap(([n, p, e]) => Array(n).fill(p.map((i) => V.views[i]).join(">") + " => " + V.exits[e])).sort(); };
   const one = analyze(toSessions([row("v", "/a", "/a2", "/a2", "/b", "/a", "/")], map), map);
-  assert.deepEqual(visitsOf(one, "A"), ["/a => Session ended", "/a>/a2 => B"]);
+  assert.deepEqual(visitsOf(one, "A"), ["/a>/ => Session ended", "/a>/a2 => B"], "a core page at the end joins the previous task");
   const nav = analyze(toSessions([row("n", "/a", "/", "/a", "/b")], map), map);
-  assert.deepEqual(visitsOf(nav, "A"), ["/a => B"]);
+  assert.deepEqual(visitsOf(nav, "A"), ["/a>/>/a => B"], "a core page between visits joins the next task, so the visit is not split");
+  assert.deepEqual(visitsOf(analyze(toSessions([row("h", "/", "/b", "/c")], map), map), "B"), ["/>/b => C"], "a core page before a task joins it");
 
   const quick = (id, ...pages) => ({ session_id: id, views: pages.map((p, i) => ({ "view.name": p, timestamp: new Date(i * 2000).toISOString(), type: "soft_navigation", instance: `${id}-${i}` })) });
   const em = parseMap({ tasks: map.items.map(({ name, kind, match }) => ({ name, kind, match })), actions: [{ match: "/poll$", noise: true }, { match: "^POST /api/save$", name: "Save" }] });
   const eng = new Map([
-    ["act", { fg: new Map(), acts: new Map([["act-0", [["POST /api/save"]]]]) }],
-    ["noise", { fg: new Map(), acts: new Map([["noise-0", [["GET /api/poll", " /beacon", "GET /app.js"]]]]) }],
+    ["act", { fg: new Map(), acts: new Map([["act-0", [{ reqs: ["POST /api/save"] }]]]) }],
+    ["noise", { fg: new Map(), acts: new Map([["noise-0", [{ reqs: ["GET /api/poll", " /beacon", "GET /app.js"], name: "click on span on /b" }]]]) }],
     ["long", { fg: new Map([["long-0", 30]]), acts: new Map() }],
     ["short", { fg: new Map([["short-0", 3]]), acts: new Map() }],
   ]);
@@ -483,21 +511,37 @@ function selfTest() {
   const AV = AR.visits.find((v) => v.name === "B");
   assert.deepEqual(AV.present.map(([x, n]) => [AV.views[x], n]), [["/b", 1], ["Save", 1]], "a visit counts each page and named action once");
   const xm = parseMap({ tasks: map.items.map(({ name, kind, match }) => ({ name, kind, match })), actions: [{ match: "^POST /api/save$", name: "Save" }, { match: "^GET /api/export$", name: "Export" }] });
-  const both = Array.from({ length: 10 }, (_, i) => [`x${i}`, { fg: new Map(), acts: new Map([[`x${i}-0`, [["POST /api/save"], ["GET /api/export"]]]]) }]);
+  const both = Array.from({ length: 10 }, (_, i) => [`x${i}`, { fg: new Map(), acts: new Map([[`x${i}-0`, [{ reqs: ["POST /api/save"] }, { reqs: ["GET /api/export"] }]]]) }]);
   const idle = Array.from({ length: 10 }, (_, i) => [`y${i}`, { fg: new Map([[`y${i}-0`, 30]]), acts: new Map() }]);
   const XR = analyze(toSessions([...both, ...idle].map(([id]) => quick(id, "/b", "/c")), xm, new Map(), new Map([...both, ...idle])), xm);
   const XV = XR.visits.find((v) => v.name === "B");
   assert.deepEqual(XV.pairs.map(([a, b, n, lift]) => [XV.views[a], XV.views[b], n, lift]), [["Save", "Export", 10, 2]], "actions done in the same visit pair up; a page with an action does not");
   assert.equal(AR.tasks.find((t) => t.name === "B").passed, 0);
   const steps = (VR, t, key) => { const V = VR.visits.find((v) => v.name === t); return V[key].map(([n, p, e]) => `${n}: ${p.map((i) => (V.kinds[i] ? "▸" : "") + V.views[i]).join(">")} => ${V.exits[e]}`); };
-  const reps = new Map([["reps", { fg: new Map(), acts: new Map([["reps-0", [["POST /api/save"], ["POST /api/save"], ["GET /api/poll"]]]]) }]]);
+  const reps = new Map([["reps", { fg: new Map(), acts: new Map([["reps-0", [{ reqs: ["POST /api/save"] }, { reqs: ["POST /api/save"] }, { reqs: ["GET /api/poll"] }]]]) }]]);
   const RR = analyze(toSessions([quick("reps", "/b", "/b", "/c")], em, new Map(), reps), em);
   assert.deepEqual(steps(RR, "B", "paths"), ["1: /b => C"], "pages only: repeats merge");
   assert.deepEqual(steps(RR, "B", "actPaths"), ["1: /b>▸Save>/b => C"], "with actions: repeated actions merge, noise is left out, a page after an action shows again");
   const BR = analyze(toSessions([quick("short", "/b", "/c")], em, new Map(), eng), em);
   assert.deepEqual([BR.mix.one, BR.tasks.find((t) => t.name === "B")], [1, undefined]);
 
-  const wf = parseMap({ restart: "^/start$", tasks: [{ name: "Home", kind: "glue", match: "^/start$" }, { name: "Check", kind: "task", match: "^/a" }, { name: "Build", kind: "task", match: "^/b" }, { name: "Review", kind: "task", match: "^/c" }] });
+  const tm = parseMap({ tasks: [...map.items.map(({ name, kind, match }) => ({ name, kind, match })), { name: "Bots", kind: "exclude", match: "^/robots\\.txt$" }],
+    actions: [{ match: "^POST /api/report$", name: "Submit report", task: "C" }, { match: "^GET /api/lookup$", name: "Look up" }, { element: "outageType", name: "Fill in the report" }] });
+  const ta = (id, ...acts) => [id, { fg: new Map(), acts: new Map([[`${id}-0`, acts]]) }];
+  const tEng = new Map([ta("cross", { reqs: ["POST /api/report"], ts: new Date(500).toISOString() }), ta("shared", { reqs: ["GET /api/lookup"] }),
+    ta("named", { reqs: [" /g/collect"], name: "change on outageType on /b" }), ta("generic", { reqs: ["GET /icon.svg"], name: "click on img on /b" })]);
+  const tk = (id, ...pages) => categorize(engage(toSessions([quick(id, ...pages)], tm, new Map(), tEng)[0].steps), tm).name;
+  assert.equal(tk("cross", "/", "/a"), "A + C", "an action whose rule names a task counts as that task, from any page");
+  assert.equal(tk("shared", "/b", "/c"), "B + C", "an action with no task stays with the page's task");
+  assert.equal(tk("named", "/b", "/c"), "B + C", "with no API request, an element rule makes the action count");
+  assert.equal(tk("generic", "/b", "/c"), "C only", "with no API request and no element rule, the action is ignored");
+  assert.equal(tk("bots", "/robots.txt", "/a"), "A only", "excluded pages leave the session");
+  assert.equal(toSessions([quick("bots", "/robots.txt")], tm).length, 0);
+  const CR = analyze(toSessions([quick("cross", "/", "/a")], tm, new Map(), tEng), tm);
+  assert.equal(CR.pageViews, 2, "a task visit made from an action is not a page view");
+  assert.throws(() => parseMap({ tasks: [{ name: "A", kind: "task", match: "^/a" }], actions: [{ match: "x", name: "X", task: "Nope" }] }), /names task "Nope"/);
+
+  const wf = parseMap({ restart: "^/start$", tasks: [{ name: "Home", kind: "core", match: "^/start$" }, { name: "Check", kind: "task", match: "^/a" }, { name: "Build", kind: "task", match: "^/b" }, { name: "Review", kind: "task", match: "^/c" }] });
   const W = toSessions([row("w", "/start", "/a", "/b", "/a", "/b", "/c", "/start", "/a", "/start")], wf);
   const parts = splitAttempts(W[0].steps, wf.restart);
   assert.equal(parts.length, 2);
@@ -539,30 +583,58 @@ async function main() {
     if (!cands.length) console.log("  (none)");
     for (const c of cands.slice(0, 40)) console.log(`${String(c.kids.length).padStart(5)} pages ${String(c.views).padStart(7)} views  ${c.parent}/  ${c.kids.slice(0, 6).map(([k, n]) => `${k.slice(0, 40)} (${n})`).join(", ")}`);
     if (!args.engagement) return;
-    const eng = loadEngagement(args.engagement), per = new Map(), reqAll = new Map();
+    const eng = loadEngagement(args.engagement), per = new Map(), reqAll = new Map(), nameAll = new Map(), fixed = new Map();
     for (const r of rows) {
       const e = eng.get(r.session_id) || { fg: new Map(), acts: new Map() };
       const v = (r.views || []).filter((x) => x["view.name"]).sort((a, b) => time(a.timestamp) - time(b.timestamp));
       v.forEach((x, i) => {
         const name = pageOf(pmap, x["view.name"]);
-        if (!per.has(name)) per.set(name, { n: 0, withAct: 0, short: 0, timed: 0, active: [], reqs: new Map() });
+        if (!per.has(name)) per.set(name, { n: 0, withAct: 0, short: 0, timed: 0, active: [], reqs: new Map(), names: new Map() });
         const P = per.get(name), acts = e.acts.get(x.instance) || [];
         const t = e.fg.get(x.instance) ?? (i + 1 < v.length ? (time(v[i + 1].timestamp) - time(x.timestamp)) / 1000 : null);
         P.n++;
         if (acts.some((q) => !pmap.actions || classifyAction(pmap, q).engaging)) P.withAct++;
         if (t != null) { P.timed++; P.active.push(t); if (t < MIN_ACTIVE_S) P.short++; }
-        for (const reqs of acts) for (const q of new Set((reqs || []).filter(Boolean).map(requestOf).filter(Boolean))) { inc(P.reqs, q); inc(reqAll, q); }
+        const pageTask = pmap.items?.find((t) => t.re.test(name));
+        for (const a of acts) {
+          if (pmap.actions) {
+            const c = classifyAction(pmap, a);
+            if (c.task) {
+              if (!fixed.has(c.label)) fixed.set(c.label, { task: c.task, n: 0, away: new Map() });
+              const F = fixed.get(c.label);
+              F.n++;
+              if (pageTask?.kind !== "task" || pageTask.name !== c.task) inc(F.away, name);
+            }
+          }
+          const qs = new Set(a.reqs.filter(Boolean).map(requestOf).filter(Boolean));
+          for (const q of qs) { inc(P.reqs, q); inc(reqAll, q); }
+          const api = [...qs].some((q) => !pmap.actions?.find((r) => r.match && r.noise && r.re.test(q)));
+          if (!api && a.name) { inc(P.names, a.name); inc(nameAll, a.name); }
+        }
       });
     }
     console.log(`\nEngagement per view (top 40 by views): views · with an action (noise excluded) · under ${MIN_ACTIVE_S} s active · median active, then the requests its actions fired`);
     for (const [name, P] of [...per].sort((a, b) => b[1].n - a[1].n).slice(0, 40)) {
       console.log(`${String(P.n).padStart(7)}  ${String(Math.round((100 * P.withAct) / P.n)).padStart(3)}%  ${P.timed ? String(Math.round((100 * P.short) / P.timed)).padStart(3) + "%" : "   –"}  ${String(Math.round(median(P.active) ?? 0)).padStart(5)} s  ${name}`);
       for (const [q, n] of [...P.reqs].sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`${" ".repeat(30)}${String(n).padStart(6)}  ${q}`);
+      for (const [q, n] of [...P.names].sort((a, b) => b[1] - a[1]).slice(0, 3)) console.log(`${" ".repeat(30)}${String(n).padStart(6)}  "${q}" (no API request)`);
     }
     console.log(`\nTop request signatures across all actions (no-method requests and static files are already noise)${pmap.actions ? "; [named] / [noise] / [–] by the map" : ""}`);
     for (const [q, n] of [...reqAll].sort((a, b) => b[1] - a[1]).slice(0, 80)) {
-      const rule = pmap.actions?.find((a) => a.re.test(q));
-      console.log(`${String(n).padStart(7)}  ${pmap.actions ? (rule ? (rule.noise ? "[noise] " : `[${rule.name}] `) : "[–] ") : ""}${q}`);
+      const rule = pmap.actions?.find((a) => a.match && a.re.test(q));
+      console.log(`${String(n).padStart(7)}  ${pmap.actions ? (rule ? (rule.noise ? "[noise] " : `[${rule.name}${rule.task ? " → " + rule.task : ""}] `) : "[–] ") : ""}${q}`);
+    }
+    if (fixed.size) {
+      console.log(`\nActions whose rule names a task, and where they fired. Each one fired on another page is a visit to its task made from that page: if "a <task> visit made from <page>" is not what users do there, the task is wrong`);
+      for (const [label, F] of [...fixed].sort((a, b) => b[1].n - a[1].n)) {
+        const away = sum(F.away);
+        console.log(`${String(F.n).padStart(7)}  ${label} → ${F.task}: ${Math.round((100 * away) / F.n)}% on other pages${away ? " · " + [...F.away].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p, n]) => `${p} (${n})`).join(", ") : ""}`);
+      }
+    }
+    console.log(`\nTop user_action.name of actions with no API request (only static files, noise or third-party requests). With no element rule they are ignored${pmap.actions ? "; [named] / [noise] / [–] by the map" : ""}`);
+    for (const [q, n] of [...nameAll].sort((a, b) => b[1] - a[1]).slice(0, 60)) {
+      const rule = pmap.actions?.find((a) => a.element && a.re.test(q));
+      console.log(`${String(n).padStart(7)}  ${pmap.actions ? (rule ? (rule.noise ? "[noise] " : `[${rule.name}${rule.task ? " → " + rule.task : ""}] `) : "[–] ") : ""}${q}`);
     }
     return;
   }
@@ -610,7 +682,7 @@ async function main() {
     generatedAt: args["generated-at"] || new Date().toLocaleString("en-US", { timeZone: "UTC" }) + " UTC",
     sessions: sessions.length, sessionsQueried: sinfo.total, synthetic: sinfo.synthetic, capped: rows.length >= RESULT_CAP, cap: RESULT_CAP, ...R,
     merges: map.merges.map((m) => ({ match: m.match, as: m.as, pageCount: m.seen.size, pages: [...m.seen].sort((a, b) => b[1] - a[1]).slice(0, 6) })),
-    engagement: !!args.engagement, actionRules: map.actions.map((a) => ({ name: a.name, match: a.match, noise: a.noise, n: a.n })), builtinNoise: map.builtinNoise,
+    engagement: !!args.engagement, actionRules: map.actions.map((a) => ({ name: a.name, match: a.match, element: a.element, task: a.task, noise: a.noise, n: a.n })), builtinNoise: map.builtinNoise, ignored: map.ignored,
     unmatchedRequests: [...map.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 10),
   };
   const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

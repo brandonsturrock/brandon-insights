@@ -610,7 +610,7 @@ VIEWS.overview = {
     head.append(h("div", "eyebrow", ["Session analysis", D.timeRange].filter(Boolean).join(" · ")), h1, rich(h("p", "lead"), leadParts()));
     const notes = [];
     if (D.capped) notes.push(`This is a partial sample: the query reached its limit of ${fmt(D.cap)} sessions.`);
-    if (D.unmapped.share > 0.02) notes.push(`${pct1(D.unmapped.share)} of page views could not be matched to a task and count as navigation.`);
+    if (D.unmapped.share > 0.02) notes.push(`${pct1(D.unmapped.share)} of page views could not be matched to a task. They count as core pages and join the nearest task.`);
     if (notes.length) head.append(h("div", "notice", notes.join(" ")));
     el.append(rise(head, i++));
     el.append(rise(kpis(W
@@ -860,7 +860,7 @@ function taskPage(body, t, i, q, print) {
 
   const sec = h("section", "block rule"), ctl = h("div", "controls"), info = h("div", "trace-info idle"), chart = h("div", "chart"), hint = h("p", "note");
   sec.append(h("div", "label", "Inside a visit"), h("h2", null, `How people move through ${t.name}`),
-    h("p", "sub", `A visit starts on the first page of the ${term} and lasts until the ${unit} goes to another ${term} or ends. Navigation pages in between don't end it. One ${unit} can visit a ${term} several times, and the chart counts visits.`));
+    h("p", "sub", `A visit starts on the first page of the ${term} and lasts until the ${unit} goes to another ${term} or ends. Core pages, such as home and menus, join the nearest task, so they don't end it. One ${unit} can visit a ${term} several times, and the chart counts visits.`));
   const toggle = (text) => { const lab = h("label", "switch"), cb = h("input"), span = h("span", null, text); cb.type = "checkbox"; lab.append(cb, span); ctl.append(lab); return { cb, span }; };
   const acts = V.kinds.includes(1) ? toggle("Show actions") : null;
   if (acts) acts.cb.checked = true;
@@ -964,9 +964,9 @@ VIEWS.method = {
       }],
       ["Page rules", (P) => {
         P.p("Every page view is matched to the first rule that fits, in this order. IDs in page names, like order numbers, are replaced with {id}. Elsewhere in the report, route placeholders like :id: are shown as {id} and masked text as •••.");
-        const kindLabel = { task: "Task", glue: "Navigation", signin: "Sign-in", error: "Error" };
+        const kindLabel = { task: "Task", core: "Core", signin: "Sign-in", error: "Error", exclude: "Excluded" };
         const rows = D.rules.map((x) => tr(td("nm", x.name), td("nm muted", kindLabel[x.kind]), td("n", pct1(x.share)), td("", h("code", null, x.match), pageList(x.pages))));
-        if (D.unmapped.share > 0) rows.push(tr(td("nm", "No match"), td("nm muted", "Navigation"), td("n", pct1(D.unmapped.share)), td("", h("code", null, "no rule matched"), pageList(D.unmapped.top))));
+        if (D.unmapped.share > 0) rows.push(tr(td("nm", "No match"), td("nm muted", "Core"), td("n", pct1(D.unmapped.share)), td("", h("code", null, "no rule matched"), pageList(D.unmapped.top))));
         P.el(table([["Name", ""], ["Kind", ""], ["Page views", "n"], ["Rule and busiest pages", ""]], rows));
       }],
       D.merges.length && ["Pages counted as one", (P) => {
@@ -974,8 +974,8 @@ VIEWS.method = {
         P.el(table([["Counted as", ""], ["Pages", "n"], ["Rule and busiest pages", ""]], D.merges.map((m) => tr(td("nm", m.as), td("n", fmt(m.pageCount)), td("", h("code", null, m.match), pageList(m.pages))))));
       }],
       D.engagement && ["Actions", (P) => {
-        P.p(`An action is a click or other input that doesn't load a new page. It belongs to the page it happened on, and is named by the requests it fired to the app's own servers: method and path, with IDs replaced by {id}. The first rule below that fits names it. Noise, such as background polling, analytics and sign-out, doesn't count as doing something. Actions that no rule names still count, but aren't listed by name. ${fmt(D.builtinNoise)} requests with no method or for static files were always treated as noise.`);
-        P.el(table([["Action", ""], ["Requests", "n"], ["Rule", ""]], D.actionRules.map((a) => tr(td(a.noise ? "nm muted" : "nm", a.noise ? "Noise" : a.name), td("n", fmt(a.n)), td("", h("code", null, a.match))))));
+        P.p(`An action is a click or other input that doesn't load a new page. It is named by the requests it fired to the app's own servers: method and path, with IDs replaced by {id}. The first rule below that fits names it. An action that fired no such request is named by its element, when a rule fits its Dynatrace action name. Noise, such as background polling, analytics and sign-out, doesn't count as doing something, and neither does an action with no request to the app and no element rule. Actions that fired an unnamed request to the app still count, but aren't listed by name. An action belongs to the task of the page it happened on, unless its rule names a task: then it counts as a visit to that task, from whichever page it was done. ${fmt(D.builtinNoise)} requests with no method or for static files were always treated as noise, and ${fmt(D.ignored)} actions were ignored.`);
+        P.el(table([["Action", ""], ["Requests", "n"], ["Rule", ""]], D.actionRules.map((a) => tr(td(a.noise ? "nm muted" : "nm", a.noise ? "Noise" : a.name), td("n", fmt(a.n)), td("", h("code", null, a.match ?? `element: ${a.element}`), a.task ? ` → ${a.task}` : "")))));
         if (D.unmatchedRequests.length) {
           P.h("Busiest requests that no rule names");
           P.el(table([["Request", ""], ["Count", "n"]], D.unmatchedRequests.map(([q, n]) => tr(td("", h("code", null, q)), td("n", fmt(n))))));

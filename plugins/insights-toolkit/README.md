@@ -8,6 +8,7 @@ Customer-facing Dynatrace RUM reviews, delivered as interactive slide decks in t
 | `trending-deck` | 6 slides on the last six months: traffic, Core Web Vitals trend, browser and device (with a metric switch) |
 | `page-tour` | One page of a frontend: an interactive waterfall of a real load at the LCP p75, an aggregate waterfall of every load, findings & metrics, and a guided-tour video with modelled opportunities ("preload the banner ≈ 2.26 s") |
 | `what-sessions-do` | What users do in a frontend: every session named by the tasks it did, as an explorable HTML report (overview, flow between tasks, kinds of session with example sessions, a page per task, search, print to PDF). Local file, not a Page |
+| `app-map` | What a frontend is for: its tasks, and the purpose of each page and action, checked with the user where the data is unclear. A local markdown profile whose task map what-sessions-do starts from |
 
 Both skills use the same queries and the same findings method as the `tools` plugin's `monthly-report` and `trending-report`. Claude writes the findings into fixed slots: a headline and up to three bullets per section. The build refuses findings that wouldn't fit, so every run produces the same deck structure.
 
@@ -66,4 +67,12 @@ Not a deck and not a Page yet: one self-contained HTML file. It began as a mode 
 | `assets/sessions.html.tmpl` | the report: hash-routed views, view transitions, Sankeys that morph when toggled, search, print path |
 | `assets/sankey-core.js` | Sankey layout input and the traces behind every highlight |
 | `references/task-mapping.md` | the judgement rules for merges, tasks, actions and the audit |
+
+## app-map
+
+Maps one frontend before analysing it, and asks the user what the data can't settle. It reuses what-sessions-do's queries, preview and `references/task-mapping.md`, so both skills classify pages and actions the same way. The profile's JSON block is a task map: what-sessions-do starts from `~/.dt-reports/app-profiles/<slug>.md` when it exists.
+
+| Path | Role |
+|---|---|
+| `scripts/render-profile.mjs` | writes the markdown profile with counts from the builder's classification; `--self-test` checks the counts |
 

@@ -81,16 +81,14 @@ Show the first 10 results with session counts. Use `AskUserQuestion` with those 
 
 Escape any double quotes in the app name with `\"`. The result has one record per session: `session_id` and an unordered `views` array of `{view.name, timestamp, type, instance}` records. `instance` is `view.instance_id`, which joins each view to its actions and active time.
 
-Paths are built from **navigation user actions**: `hard_navigation` (full page load) and `soft_navigation` (SPA route change). Each step is labelled with `page`:
-- **Hard navigations:** `page.name`, falling back to `view.name` when it is null.
-- **Soft navigations:** `view.name`. On a soft navigation, `page.name` stays on the document that loaded the app (often `/` for every route), so `view.name` is the route the user landed on.
+Paths are built from **navigation user actions**: `hard_navigation` (full page load) and `soft_navigation` (SPA route change). Each step is labelled with `page`, the `view.name` the user landed on, falling back to `page.name` when it is null. On a soft navigation `page.name` stays on the document that loaded the app (often `/` for every route), so it is never the label.
 
-`user_action.name` is not used: for soft navigations it names the triggering click and the page it came from, not the destination.
+The click that triggered a navigation (`user_action.name`) and query parameters are not used: the page the user landed on decides.
 
 `--no-agent` is required: in agent mode dtctl spills large results to a side file, clips long strings and can restructure the JSON.
 
 ```bash
-dtctl query "fetch user.events, from: TF_FROM, to: TF_TO | filter frontend.name == \"<APP_NAME>\" | filter in(user_action.type, array(\"hard_navigation\", \"soft_navigation\")) | filter dt.rum.session.id in [fetch user.sessions, from: TF_FROM, to: TF_TO | filter in(frontend.name, \"<APP_NAME>\") | filter start_time >= TF_FROM and end_time <= TF_TO | fields dt.rum.session.id] | fieldsAdd page = if(user_action.type == \"hard_navigation\", coalesce(page.name, view.name), else: view.name) | fields dt.rum.session.id, start_time, page, user_action.type, view.instance_id | fieldsAdd view_time = record(view.name = page, timestamp = start_time, type = user_action.type, instance = view.instance_id) | summarize views = collectArray(view_time), by: {session_id = dt.rum.session.id}" --timezone "America/New_York" -o json --plain --no-agent --max-result-records 50000 > /tmp/uj_sessions.json
+dtctl query "fetch user.events, from: TF_FROM, to: TF_TO | filter frontend.name == \"<APP_NAME>\" | filter in(user_action.type, array(\"hard_navigation\", \"soft_navigation\")) | filter dt.rum.session.id in [fetch user.sessions, from: TF_FROM, to: TF_TO | filter in(frontend.name, \"<APP_NAME>\") | filter start_time >= TF_FROM and end_time <= TF_TO | fields dt.rum.session.id] | fieldsAdd page = coalesce(view.name, page.name) | fields dt.rum.session.id, start_time, page, user_action.type, view.instance_id | fieldsAdd view_time = record(view.name = page, timestamp = start_time, type = user_action.type, instance = view.instance_id) | summarize views = collectArray(view_time), by: {session_id = dt.rum.session.id}" --timezone "America/New_York" -o json --plain --no-agent --max-result-records 50000 > /tmp/uj_sessions.json
 ```
 
 `collectArray` order is not guaranteed, so the builder sorts each session's views by timestamp. `--max-result-records 50000` caps session rows. If the cap is hit, the report shows a partial-sample warning; on a high-traffic app, rerun with a shorter window (for example one peak hour) rather than reporting on a partial sample.
@@ -105,13 +103,13 @@ dtctl query "fetch user.sessions, from: TF_FROM, to: TF_TO | filter in(frontend.
 
 `error.count` counts every error type, including failed requests and CSP violations users never see, so the report does not show it.
 
-Then fetch what people did on each view: its `same_view` user actions (clicks and other input that didn't load a new page), the first-party requests each action fired, and each view's foreground time from its view summary. The result is aggregated to one record per session:
+Then fetch what people did on each view: its `same_view` user actions (clicks and other input that didn't load a new page) with their `user_action.name`, the first-party requests each action fired, and each view's foreground time from its view summary. The result is aggregated to one record per session:
 
 ```bash
-dtctl query "fetch user.events, from: TF_FROM, to: TF_TO | filter frontend.name == \"<APP_NAME>\" | filter dt.rum.session.id in [fetch user.sessions, from: TF_FROM, to: TF_TO | filter in(frontend.name, \"<APP_NAME>\") | filter start_time >= TF_FROM and end_time <= TF_TO | fields dt.rum.session.id] | filter user_action.type == \"same_view\" or (characteristics.has_request and url.provider == \"first_party\" and isNotNull(user_action.instance_id)) or characteristics.has_view_summary | fieldsAdd key = if(characteristics.has_view_summary, concat(\"v:\", view.instance_id), else: user_action.instance_id) | summarize acts = countIf(user_action.type == \"same_view\"), sums = countIf(characteristics.has_view_summary), view = takeAny(view.instance_id), ts = min(start_time), fg = max(view.foreground_time), reqs = collectDistinct(if(characteristics.has_request, concat(http.request.method, \" \", url.path))), by: {session_id = dt.rum.session.id, key} | filter acts > 0 or sums > 0 | fieldsAdd e = if(acts > 0, record(view = view, ts = ts, reqs = reqs), else: record(view = view, fg = fg)) | summarize events = collectArray(e), by: {session_id}" --timezone "America/New_York" -o json --plain --no-agent --max-result-records 50000 > /tmp/uj_engagement.json
+dtctl query "fetch user.events, from: TF_FROM, to: TF_TO | filter frontend.name == \"<APP_NAME>\" | filter dt.rum.session.id in [fetch user.sessions, from: TF_FROM, to: TF_TO | filter in(frontend.name, \"<APP_NAME>\") | filter start_time >= TF_FROM and end_time <= TF_TO | fields dt.rum.session.id] | filter user_action.type == \"same_view\" or (characteristics.has_request and url.provider == \"first_party\" and isNotNull(user_action.instance_id)) or characteristics.has_view_summary | fieldsAdd key = if(characteristics.has_view_summary, concat(\"v:\", view.instance_id), else: user_action.instance_id) | summarize acts = countIf(user_action.type == \"same_view\"), sums = countIf(characteristics.has_view_summary), view = takeAny(view.instance_id), ts = min(start_time), fg = max(view.foreground_time), reqs = collectDistinct(if(characteristics.has_request, concat(http.request.method, \" \", url.path))), name = takeAny(if(user_action.type == \"same_view\", user_action.name)), by: {session_id = dt.rum.session.id, key} | filter acts > 0 or sums > 0 | fieldsAdd e = if(acts > 0, record(view = view, ts = ts, reqs = reqs, name = name), else: record(view = view, fg = fg)) | summarize events = collectArray(e), by: {session_id}" --timezone "America/New_York" -o json --plain --no-agent --max-result-records 50000 > /tmp/uj_engagement.json
 ```
 
-Actions are named by their requests, never by `user_action.name`, which is generated from the clicked element ("click on span on /…"). Third-party requests are left out by `url.provider == "first_party"`. If the query fails or returns no records, build without `--engagement`: every task visit then counts.
+Actions are judged by their first-party requests. `user_action.name` is generated from the clicked element ("click on span on /…") and only names an action that fired no request to the app. Third-party requests are left out by `url.provider == "first_party"`. If the query fails or returns no records, build without `--engagement`: every task visit then counts.
 
 ### Step 2c — Map pages to tasks
 
@@ -122,11 +120,15 @@ rm -f /tmp/uj_tasks.json
 node SKILL_ROOT/scripts/build-sessions.mjs --records /tmp/uj_sessions.json --engagement /tmp/uj_engagement.json --preview
 ```
 
-The preview prints the top 120 pages by share of page views and the parents with 5+ child pages. With `--engagement` it also prints, per page, the share of views with an action, the share under 10 s of active time, the median active time and the requests its actions fired, then the 80 busiest request signatures. Then:
+The preview prints the top 120 pages by share of page views and the parents with 5+ child pages. With `--engagement` it also prints, per page, the share of views with an action, the share under 10 s of active time, the median active time and the requests its actions fired, then the 80 busiest request signatures and the 60 most common `user_action.name` values of actions that fired no request to the app.
+
+**App profile:** if the app-map skill has mapped this frontend, `$HOME/.dt-reports/app-profiles/<slug>.md` exists (slug: lowercase `APP_NAME`, every run of characters outside `[a-z0-9.]` replaced by one `-`). Copy the JSON block at its end to `/tmp/uj_tasks.json` and pass `--map /tmp/uj_tasks.json` from the first preview on: the steps below then check and extend it rather than start from scratch. Keep every rule marked `"source": "user"` as it is: the user confirmed it.
+
+Then:
 
 1. Write `/tmp/uj_tasks.json` with `merge` rules for content instances, then rerun `--preview --map /tmp/uj_tasks.json` until the parent list shows only functional sections.
 2. Add the `tasks` rules (and `restart` for a workflow app).
-3. Add the `actions` rules: name the requests that do the user's work and mark the noise. Rerun `--preview --map /tmp/uj_tasks.json` until the busiest signatures are all `[named]` or `[noise]`.
+3. Add the `actions` rules: name the requests that do the user's work, mark the noise, and give a rule a `task` when its request belongs to one task wherever it fires. Then add `element` rules for the action names that point to a task; leave generic ones (`click on span on /`) without a rule, so they are ignored. Rerun `--preview --map /tmp/uj_tasks.json` until the busiest signatures are all `[named]` or `[noise]`.
 4. Run the audit and read every session it prints:
    ```bash
    node SKILL_ROOT/scripts/build-sessions.mjs --records /tmp/uj_sessions.json --sessions /tmp/uj_session_info.json --engagement /tmp/uj_engagement.json --map /tmp/uj_tasks.json --audit 20
