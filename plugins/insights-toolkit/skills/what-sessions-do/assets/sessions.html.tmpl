@@ -453,6 +453,8 @@ const ribbon = (x0, x1, y0, y1, w) => {
   return `M${x0},${y0 - hw}C${xm},${y0 - hw} ${xm},${y1 - hw} ${x1},${y1 - hw}L${x1},${y1 + hw}C${xm},${y1 + hw} ${xm},${y0 + hw} ${x0},${y0 + hw}Z`;
 };
 const viewOfNode = (n) => { const v = n.id.split(":")[1]; return /^\d+$/.test(v) ? +v : null; };
+// A chart may run past main's max-width, to 40px short of the window's right edge. Hidden (print) charts get 1000.
+const roomOf = (el) => el.clientWidth ? Math.max(el.clientWidth, innerWidth - el.getBoundingClientRect().left - 40) : 1000;
 function sankeyChart(chart, info) {
   let prev = null, cur = null, last = null;
   const api = {
@@ -469,7 +471,7 @@ function sankeyChart(chart, info) {
     const total = o.total || G.total;
     const perCol = new Map();
     for (const n of G.nodes) perCol.set(n.step, (perCol.get(n.step) || 0) + 1);
-    const cols = perCol.size, avail = chart.clientWidth || 1000;
+    const cols = perCol.size, avail = roomOf(chart);
     const R = o.endRoom || 230, Wd = Math.max(420, Math.min(avail - R, (cols - 1) * 260)), Ht = Math.max(240, Math.max(...perCol.values()) * 40), T = 30;
     const svg = s("svg", { viewBox: `0 ${-T} ${Wd + R} ${Ht + T + 8}`, width: Wd + R, height: Ht + T + 8, role: "img", "aria-label": o.aria });
     const { nodes, links } = d3.sankey().nodeId((d) => d.id).nodeAlign(d3.sankeyLeft).nodeWidth(12).nodePadding(16)
@@ -880,7 +882,7 @@ function taskPage(body, t, i, q, print) {
   // Add columns until under 10% of visits go past the last one, as far as the data and the width allow.
   const colsFor = (ps) => {
     const n = ps.reduce((a, [k]) => a + k, 0), past = (c) => ps.reduce((a, [k, p]) => a + (p.length > c ? k : 0), 0);
-    const most = Math.max(4, Math.min(D.visitDepth, Math.floor(((chart.clientWidth || 1000) - 230) / 130) + 1));
+    const most = Math.max(4, Math.min(D.visitDepth, Math.floor((roomOf(chart) - 230) / 130) + 1));
     let c = 4;
     while (c < most && past(c) > n * 0.1) c++;
     return c;
