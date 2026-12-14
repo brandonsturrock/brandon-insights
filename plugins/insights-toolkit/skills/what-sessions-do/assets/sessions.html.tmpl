@@ -954,6 +954,8 @@ function taskPage(body, t, i, q, print) {
     C.show({ custom: { key: x, hit: (ids, tr) => tr.p.includes(x), text: (V.kinds[x] ? `did ${V.views[x]}` : `included ${pageLabel(V.views[x])}`) + hidden } }, true);
     if (scroll) sec.scrollIntoView({ behavior: moving() ? "smooth" : "auto", block: "start" });
   }
+  // On resize, rebuild rather than rescale, so the column count follows the new width.
+  C.redraw = () => { if (!chart.isConnected) return false; draw("static"); return true; };
   reset();
   one.cb.onchange = () => draw("morph");
   if (acts) acts.cb.onchange = () => { reset(); draw("morph"); };
