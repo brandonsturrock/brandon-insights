@@ -228,7 +228,7 @@ code { font: 12px var(--mono); color: var(--ink2); word-break: break-all; }
 
 #tip { position: fixed; z-index: 10; pointer-events: none; background: #19192c; color: #fff; font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; max-width: 340px; box-shadow: 0 4px 20px rgba(25, 25, 44, 0.18); opacity: 0; transform: translateY(3px); transition: opacity var(--t1), transform var(--t1); }
 #tip.on { opacity: 1; transform: none; }
-#tip b { font-weight: 600; } #tip .t2 { color: #c3c4d8; }
+#tip b { font-weight: 600; } #tip .t2 { color: #c3c4d8; overflow-wrap: anywhere; }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(*) { animation-duration: var(--t3); animation-timing-function: var(--ease); }
@@ -821,16 +821,21 @@ function taskPage(body, t, i, q, print) {
   body.append(rise(kpis([[fmt(t.units), `${units} (${pct(t.units / D.units)})`], [pct(t.alone), `did only this ${term}`], [pct(t.back), "left and came back"], [pct(t.endedIn), `ended the ${unit} here`], t.medTimeS != null && [dur(t.medTimeS), `median time in the ${term}`]]), 1));
 
   const visits = `${fmt(V.n)} visits to ${t.name}`, barSets = [];
+  const actionSources = (label) => {
+    const seen = D.actionRules.filter((a) => a.name === label).flatMap((a) => (a.seen || []).map(([q, n]) => [a.element ? `“${q}”` : q, n]));
+    return seen.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([q]) => q);
+  };
   const presence = (kind, title, barColor, more) => {
     const rows = V.present.filter(([x]) => V.kinds[x] === kind);
     if (!rows.length) return null;
     const box = h("div");
     const b = bars("acts", rows.slice(0, 8).map(([x, n]) => {
       const label = kind ? V.views[x] : pageLabel(V.views[x]), name = h("button", "name"), txt = h("span", null, shorten(label, 44));
-      name.title = `Follow the visits that ${kind ? "did" : "included"} ${label}`;
+      const sources = kind ? actionSources(label) : [];
+      name.title = [`Follow the visits that ${kind ? "did" : "included"} ${label}`, ...sources].join("\n");
       name.append(txt);
       name.onclick = () => follow(x);
-      return { key: x, name, parts: [[n / V.n, barColor]], val: val(pct(n / V.n), `${fmt(n)} visits`), tip: [label, `in ${fmt(n)} of the ${visits} (${pct1(n / V.n)})`, "Click to follow these visits"], onClick: () => follow(x) };
+      return { key: x, name, parts: [[n / V.n, barColor]], val: val(pct(n / V.n), `${fmt(n)} visits`), tip: [label, `in ${fmt(n)} of the ${visits} (${pct1(n / V.n)})`, ...sources, "Click to follow these visits"], onClick: () => follow(x) };
     }));
     barSets.push(b);
     const note = [`Share of the ${visits} that included each one.`];

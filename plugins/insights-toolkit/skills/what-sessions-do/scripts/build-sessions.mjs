@@ -96,7 +96,7 @@ export function parseMap(json) {
   const actions = (json.actions || []).map((a) => {
     if ((typeof a.match === "string") === (typeof a.element === "string") || (!a.noise && (typeof a.name !== "string" || !a.name.trim()))) throw new Error(`bad action entry (needs match or element, and name or noise): ${JSON.stringify(a)}`);
     if (a.task != null && !taskNames.has(a.task)) throw new Error(`action "${a.name}" names task "${a.task}", which no task rule defines`);
-    return { match: a.match ?? null, element: a.element ?? null, re: new RegExp(a.match ?? a.element, "i"), name: a.noise ? null : a.name, task: a.noise ? null : a.task ?? null, noise: !!a.noise, n: 0 };
+    return { match: a.match ?? null, element: a.element ?? null, re: new RegExp(a.match ?? a.element, "i"), name: a.noise ? null : a.name, task: a.noise ? null : a.task ?? null, noise: !!a.noise, n: 0, seen: new Map() };
   });
   return { items, merges, actions, builtinNoise: 0, unmatched: new Map(), unmatchedNames: new Map(), ignored: 0, restart: json.restart ? new RegExp(json.restart, "i") : null, restartText: json.restart || null };
 }
@@ -118,13 +118,14 @@ export function classifyAction(map, { reqs, name }) {
     const k = map.actions.findIndex((a) => a.match && a.re.test(r));
     if (k < 0) { api = true; inc(map.unmatched, r); continue; }
     map.actions[k].n++;
+    inc(map.actions[k].seen, r);
     if (map.actions[k].noise) continue;
     api = true;
     if (!rule || k < map.actions.indexOf(rule)) rule = map.actions[k];
   }
   if (!api && name) {
     const a = map.actions.find((x) => x.element && x.re.test(name));
-    if (a) { a.n++; if (!a.noise) rule = a; }
+    if (a) { a.n++; inc(a.seen, name); if (!a.noise) rule = a; }
     else inc(map.unmatchedNames, name);
   }
   const engaging = api || rule != null;
@@ -682,7 +683,7 @@ async function main() {
     generatedAt: args["generated-at"] || new Date().toLocaleString("en-US", { timeZone: "UTC" }) + " UTC",
     sessions: sessions.length, sessionsQueried: sinfo.total, synthetic: sinfo.synthetic, capped: rows.length >= RESULT_CAP, cap: RESULT_CAP, ...R,
     merges: map.merges.map((m) => ({ match: m.match, as: m.as, pageCount: m.seen.size, pages: [...m.seen].sort((a, b) => b[1] - a[1]).slice(0, 6) })),
-    engagement: !!args.engagement, actionRules: map.actions.map((a) => ({ name: a.name, match: a.match, element: a.element, task: a.task, noise: a.noise, n: a.n })), builtinNoise: map.builtinNoise, ignored: map.ignored,
+    engagement: !!args.engagement, actionRules: map.actions.map((a) => ({ name: a.name, match: a.match, element: a.element, task: a.task, noise: a.noise, n: a.n, seen: [...a.seen].sort((x, y) => y[1] - x[1]).slice(0, 4) })), builtinNoise: map.builtinNoise, ignored: map.ignored,
     unmatchedRequests: [...map.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 10),
   };
   const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
