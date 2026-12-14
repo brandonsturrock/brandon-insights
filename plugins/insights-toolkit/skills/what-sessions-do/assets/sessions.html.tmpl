@@ -340,7 +340,7 @@ const taskUnits = D.units - D.mix.none;
 let cum = 0;
 const COVER = D.categories.findIndex((c) => (cum += c.n) / D.units >= 0.8) + 1;
 
-const tip = $("tip");
+const tip = $("tip"), measure = document.createElement("canvas").getContext("2d");
 const showTip = (ev, title, ...lines) => {
   tip.replaceChildren(h("b", null, title), ...lines.filter(Boolean).map((l) => h("div", "t2", l)));
   const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = ev.clientY + 16 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 12 : ev.clientY + 16;
@@ -356,8 +356,8 @@ const shorten = (name, k) => {
   const seg = name.split("/").filter(Boolean);
   let out = seg.pop();
   while (seg.length && seg[seg.length - 1].length + out.length + 3 <= k) out = seg.pop() + "/" + out;
-  out = "…/" + out;
-  return out.length <= k ? out : out.slice(0, k - 1) + "…";
+  // When even the last segment is too long, a "…/" prefix only costs room: cut the segment alone.
+  return out.length + 2 <= k ? "…/" + out : out.slice(0, k - 1) + "…";
 };
 
 const RM = matchMedia("(prefers-reduced-motion: reduce)");
@@ -505,7 +505,14 @@ function sankeyChart(chart, info) {
       .nodeSort((a, b) => RANK[a.kind] - RANK[b.kind] || b.value - a.value).extent([[0, 0], [Wd, Ht]])({ nodes: G.nodes.map((n) => ({ ...n })), links: G.links.map((l) => ({ ...l })) });
     const colX = new Map(nodes.map((n) => [n.layer, n.x0])), lastLayer = Math.max(...colX.keys());
     const spacing = lastLayer ? Wd / lastLayer : Wd;
-    const fit = (name, layer) => shorten(name, layer === lastLayer ? 34 : Math.max(8, Math.floor((spacing - 34) / 6.6)));
+    // Fit each label, percentage included, in the measured room before the next column's bars.
+    const font = `12px ${getComputedStyle(document.body).getPropertyValue("--sans")}`;
+    const width = (str, bold) => { measure.font = (bold ? "600 " : "") + font; return measure.measureText(str).width; };
+    const fit = (name, layer, lead) => {
+      const room = (layer === lastLayer ? R : spacing) - 12 - 6 - 10 - width(lead + " ", true);
+      for (let k = name.length; k > 0; k--) { const c = shorten(name, k); if (width(c) <= room) return c; }
+      return "";
+    };
     const gL = s("g"), gT = s("g", { class: "trace", "pointer-events": "none" }), gN = s("g"), gX = s("g", { class: "labels" }), gH = s("g"), defs = s("defs");
     for (const [layer, x] of colX) gX.append(s("text", { class: "col", x, y: -14 }, o.colLabel(layer)));
     const linkEls = [], nodeEls = [];
@@ -563,7 +570,8 @@ function sankeyChart(chart, info) {
       if (hg >= 7) {
         const name = n.kind === "other" ? `Other (${fmt(n.members.size)})` : n.kind === "exit" ? `→ ${n.label}` : n.label;
         const text = s("text", { class: "node", x: n.x1 + 6, y: n.y0 + hg / 2, dy: "0.35em", fill: "var(--ink)" });
-        text.append(s("tspan", { "font-weight": 600 }, pct(n.value / total)), s("tspan", { fill: "var(--ink2)" }, " " + fit(name, n.layer)), s("title", {}, name));
+        const lead = pct(n.value / total);
+        text.append(s("tspan", { "font-weight": 600 }, lead), s("tspan", { fill: "var(--ink2)" }, " " + fit(name, n.layer, lead)), s("title", {}, name));
         bind(text, target); gX.append(text); els.push(text);
       }
       nodeEls.push({ n, els, rect });
@@ -913,7 +921,7 @@ function taskPage(body, t, i, q, print) {
   // Add columns until under 10% of visits go past the last one, as far as the data and the width allow.
   const colsFor = (ps) => {
     const n = ps.reduce((a, [k]) => a + k, 0), past = (c) => ps.reduce((a, [k, p]) => a + (p.length > c ? k : 0), 0);
-    const most = Math.max(4, Math.min(D.visitDepth, Math.floor((roomOf(chart) - 230) / 130) + 1));
+    const most = Math.max(4, Math.min(D.visitDepth, Math.floor((roomOf(chart) - 230) / 180) + 1));
     let c = 4;
     while (c < most && past(c) > n * 0.1) c++;
     return c;
