@@ -1090,7 +1090,7 @@ function render(r) {
   document.title = `${VIEWS[r.view].title} · What sessions do · ${D.app}`;
 }
 function sync(src) {
-  const r = parse(location.hash);
+  const r = parse(here);
   if (cur && r.raw === cur.raw) return;
   if (!cur || !document.startViewTransition || !moving()) { render(r); return; }
   const root = document.documentElement;
@@ -1105,9 +1105,10 @@ function sync(src) {
   vt.ready.catch(() => {});
   vt.finished.catch(() => {}).then(() => { for (const e of main.querySelectorAll("[data-hero]")) e.style.viewTransitionName = ""; delete root.dataset.dir; });
 }
-function go(href, src) { if (location.hash !== href) history.pushState(null, "", href); sync(src); }
-addEventListener("popstate", () => sync());
-addEventListener("hashchange", () => sync());
+// Sandboxes such as Dynatrace Pages may refuse pushState; the route then lives only in `here`.
+let here = location.hash;
+function go(href, src) { if (here !== href) { here = href; try { history.pushState(null, "", href); } catch {} } sync(src); }
+for (const ev of ["popstate", "hashchange"]) addEventListener(ev, () => { here = location.hash; sync(); });
 
 const pal = $("pal"), palQ = $("pal-q"), palList = $("pal-list");
 let palItems = null, palShown = [], palSel = 0;
