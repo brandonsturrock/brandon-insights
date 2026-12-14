@@ -877,7 +877,16 @@ function taskPage(body, t, i, q, print) {
     one.cb.checked = (V.n - oneStep()) / V.n < 0.05;
     one.span.textContent = `Include visits that ${withActs() ? "saw one page and no named action" : "saw one page"} (${pct(oneStep() / V.n)} of the ${fmt(V.n)} visits)`;
   };
-  const VISIT_COLS = Math.min(4, D.visitDepth), step = () => withActs() ? "step" : "page";
+  // Add columns until under 10% of visits go past the last one, as far as the data and the width allow.
+  const colsFor = (ps) => {
+    const n = ps.reduce((a, [k]) => a + k, 0), past = (c) => ps.reduce((a, [k, p]) => a + (p.length > c ? k : 0), 0);
+    const most = Math.max(4, Math.min(D.visitDepth, Math.floor(((chart.clientWidth || 1000) - 230) / 130) + 1));
+    let c = 4;
+    while (c < most && past(c) > n * 0.1) c++;
+    return c;
+  };
+  let VISIT_COLS = 4;
+  const step = () => withActs() ? "step" : "page";
   sec.append(ctl, hint, info, chart);
   if (t.passed > 0.01) sec.append(h("p", "note", `${pct(t.passed)} of visits to ${t.name} only passed through: one page, no action and under ${D.minActiveS} s. They are left out of this chart and the numbers above.`));
   body.append(rise(sec, 4));
@@ -886,7 +895,9 @@ function taskPage(body, t, i, q, print) {
   const C = sankeyChart(chart, info);
   const draw = (mode) => {
     hint.textContent = `Solid flows stay in ${t.name}. Flows that fade out leave it, into the pale bars marked →: the ${term} people went to next, or the end of the ${unit}.${withActs() ? " Dark bars are named actions, in the order people did them; repeats of one action in a row count once." : ""}`;
-    C.draw(SankeyCore.buildVisits(one.cb.checked ? paths() : paths().filter(([, p]) => p.length > 1), V.views.map(pageLabel), V.exits, VISIT_COLS, 8, (v) => V.kinds[v] ? "action" : "view"), {
+    const drawn = one.cb.checked ? paths() : paths().filter(([, p]) => p.length > 1);
+    VISIT_COLS = colsFor(drawn);
+    C.draw(SankeyCore.buildVisits(drawn, V.views.map(pageLabel), V.exits, VISIT_COLS, 8, (v) => V.kinds[v] ? "action" : "view"), {
       noun: "visits", aria: `${withActs() ? "Pages and actions" : "Pages"} inside ${t.name}`,
       idle: `Hover over a page${withActs() ? " or action" : ""} to follow the visits through it, or pick one in the lists above.`,
       empty: "Every visit saw one page. Include one-page visits to see them.",

@@ -62,7 +62,7 @@ Besides the rules task-mapping.md defines, the map carries what the profile show
 
 Collect what the data can't settle:
 - rules with `low` confidence, and pages with long time on page but almost no actions (often an embedded third-party app that RUM can't see into),
-- shared requests: does a request that fires on the pages of several tasks follow the page, or belong to one task?
+- shared requests: only when the preview's away/then numbers leave it open (task-mapping.md section 4), for example a request with away near 10% or then near 50%, or one you can't tell is a read or a write
 - tasks whose split or merge is unclear,
 - third-party services from Step 1 that could be the user's work.
 

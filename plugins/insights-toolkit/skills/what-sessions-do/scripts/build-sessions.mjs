@@ -71,7 +71,7 @@ async function getD3Libs() {
 
 const SKILL_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const EXAMPLES_PER_CATEGORY = 6;
-const VISIT_DEPTH = 6;
+const VISIT_DEPTH = 10;
 const FLOW_DEPTH = 4;
 const MIN_ACTIVE_S = 10;
 const KINDS = ["task", "core", "signin", "error", "exclude"];
@@ -588,26 +588,28 @@ async function main() {
     for (const r of rows) {
       const e = eng.get(r.session_id) || { fg: new Map(), acts: new Map() };
       const v = (r.views || []).filter((x) => x["view.name"]).sort((a, b) => time(a.timestamp) - time(b.timestamp));
+      const names = v.map((x) => pageOf(pmap, x["view.name"])), tasks = names.map((n) => pmap.items?.find((t) => t.re.test(n))?.name);
       v.forEach((x, i) => {
-        const name = pageOf(pmap, x["view.name"]);
+        const name = names[i], pageTask = tasks[i];
         if (!per.has(name)) per.set(name, { n: 0, withAct: 0, short: 0, timed: 0, active: [], reqs: new Map(), names: new Map() });
         const P = per.get(name), acts = e.acts.get(x.instance) || [];
         const t = e.fg.get(x.instance) ?? (i + 1 < v.length ? (time(v[i + 1].timestamp) - time(x.timestamp)) / 1000 : null);
         P.n++;
         if (acts.some((q) => !pmap.actions || classifyAction(pmap, q).engaging)) P.withAct++;
         if (t != null) { P.timed++; P.active.push(t); if (t < MIN_ACTIVE_S) P.short++; }
-        const pageTask = pmap.items?.find((t) => t.re.test(name));
         for (const a of acts) {
-          if (pmap.actions) {
-            const c = classifyAction(pmap, a);
-            if (c.task) {
-              if (!fixed.has(c.label)) fixed.set(c.label, { task: c.task, n: 0, away: new Map() });
-              const F = fixed.get(c.label);
-              F.n++;
-              if (pageTask?.kind !== "task" || pageTask.name !== c.task) inc(F.away, name);
-            }
-          }
+          if (pmap.actions) classifyAction(pmap, a);
           const qs = new Set(a.reqs.filter(Boolean).map(requestOf).filter(Boolean));
+          for (const q of qs) {
+            const rule = pmap.actions?.find((r) => r.match && r.re.test(q));
+            if (!rule?.task || rule.noise) continue;
+            if (!fixed.has(q)) fixed.set(q, { label: rule.name, task: rule.task, n: 0, away: new Map(), led: 0 });
+            const F = fixed.get(q);
+            F.n++;
+            if (pageTask === rule.task) continue;
+            inc(F.away, pageTask || name);
+            if (tasks.slice(i + 1).includes(rule.task)) F.led++;
+          }
           for (const q of qs) { inc(P.reqs, q); inc(reqAll, q); }
           const api = [...qs].some((q) => !pmap.actions?.find((r) => r.match && r.noise && r.re.test(q)));
           if (!api && a.name) { inc(P.names, a.name); inc(nameAll, a.name); }
@@ -626,10 +628,10 @@ async function main() {
       console.log(`${String(n).padStart(7)}  ${pmap.actions ? (rule ? (rule.noise ? "[noise] " : `[${rule.name}${rule.task ? " → " + rule.task : ""}] `) : "[–] ") : ""}${q}`);
     }
     if (fixed.size) {
-      console.log(`\nActions whose rule names a task, and where they fired. Each one fired on another page is a visit to its task made from that page: if "a <task> visit made from <page>" is not what users do there, the task is wrong`);
-      for (const [label, F] of [...fixed].sort((a, b) => b[1].n - a[1].n)) {
+      console.log(`\nRequests whose rule names a task, and where they fired. "away" is the share fired on pages of another task (or no task); "then" is the share of those after which the session went on to a page of the named task. A read with away ≥ 10% and then < 50% is the other page's own lookup: take it out of the rule into one without task`);
+      for (const [q, F] of [...fixed].sort((a, b) => b[1].n - a[1].n)) {
         const away = sum(F.away);
-        console.log(`${String(F.n).padStart(7)}  ${label} → ${F.task}: ${Math.round((100 * away) / F.n)}% on other pages${away ? " · " + [...F.away].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p, n]) => `${p} (${n})`).join(", ") : ""}`);
+        console.log(`${String(F.n).padStart(7)}  away ${String(Math.round((100 * away) / F.n)).padStart(3)}%  ${away ? "then " + String(Math.round((100 * F.led) / away)).padStart(3) + "%" : " ".repeat(9)}  [${F.label} → ${F.task}] ${q}${away ? " · " + [...F.away].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p, n]) => `${p} (${n})`).join(", ") : ""}`);
       }
     }
     console.log(`\nTop user_action.name of actions with no API request (only static files, noise or third-party requests). With no element rule they are ignored${pmap.actions ? "; [named] / [noise] / [–] by the map" : ""}`);
