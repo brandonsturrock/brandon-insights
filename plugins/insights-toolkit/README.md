@@ -6,7 +6,8 @@ Customer-facing Dynatrace RUM reviews, delivered as interactive slide decks in t
 |---|---|
 | `monthly-deck` | 8 slides on the last full calendar month: traffic, Core Web Vitals, top pages, error trends, top errors |
 | `trending-deck` | 6 slides on the last six months: traffic, Core Web Vitals trend, browser and device (with a metric switch) |
-| `page-tour` | One page of a frontend: an interactive waterfall of a real load at the LCP p75, findings & metrics, and a guided-tour video with modelled opportunities ("preload the banner ≈ 2.26 s") |
+| `page-tour` | One page of a frontend: an interactive waterfall of a real load at the LCP p75, an aggregate waterfall of every load, findings & metrics, and a guided-tour video with modelled opportunities ("preload the banner ≈ 2.26 s") |
+| `what-sessions-do` | What users do in a frontend: every session named by the tasks it did, as an explorable HTML report (overview, flow between tasks, kinds of session with example sessions, a page per task, search, print to PDF). Local file, not a Page |
 
 Both skills use the same queries and the same findings method as the `tools` plugin's `monthly-report` and `trending-report`. Claude writes the findings into fixed slots: a headline and up to three bullets per section. The build refuses findings that wouldn't fit, so every run produces the same deck structure.
 
@@ -37,14 +38,32 @@ Both skills use the same queries and the same findings method as the `tools` plu
 
 ## page-tour
 
-Not a deck: one three-tab page (Waterfall / Findings & metrics / Guided tour). It reuses the `tools` plugin's full-page-analysis pipeline. `build-report.mjs`, `lib/`, `report.html.tmpl`, `strato-tokens.css`, `findings-prompt.md` and the `fpa-*.dql` queries are byte-identical copies. Its own pieces are listed below.
+Not a deck: one four-tab page (Waterfall / All loads / Findings & metrics / Guided tour). It reuses the `tools` plugin's full-page-analysis pipeline. `build-report.mjs`, `lib/`, `report.html.tmpl`, `strato-tokens.css`, `findings-prompt.md` and the `fpa-*.dql` queries are byte-identical copies. Its own pieces are listed below.
 
 | Path | Role |
 |---|---|
 | `scripts/run-queries.mjs`, `references/queries/tour-*.dql` | picks the load and runs the queries: page-scoped joins, prefers Chromium ≥ 107, merges requests not attributed to the action, retries over 24 h, then 2 h, when a query exceeds Grail's join or scan limit |
-| `scripts/build-tour.mjs` | `--print-waterfall` for authoring; validates `tour.json`; builds the page; `--check` prints each opportunity's estimate (headless Chrome) |
+| `references/queries/tour-page-resources.dql` | the All loads tab: every resource across the page's loads, with its share of loads and timing, phase and size percentiles |
+| `scripts/build-tour.mjs` | `--print-waterfall` for authoring; validates `tour.json`; builds the page; `--check` prints each opportunity's estimate (runs the page's script in `node:vm`, no browser) |
+| `scripts/lib/tour.mjs` | the logic both editions share: load selection, waterfall listing, tour rules, page fill, the check. Plain JS, no I/O |
 | `assets/tour.html.tmpl` | waterfall, findings tab and the tour engine (camera, scenario model) |
 | `references/opportunities.md` | every opportunity type the data can show: detection rule and model |
 | `references/tour-authoring.md` | the `tour.json` contract |
 
-`node scripts/test-build-tour.mjs` builds the committed Astroshop fixture and checks the validation rules.
+`node scripts/test-build-tour.mjs` builds the committed Astroshop fixture and checks the validation rules, and that the Dynatrace Assist engine builds the same page.
+
+**Dynatrace Assist edition.** Assist has no shell or Node, and Knowledge Base takes at most 10 `.md` references of up to 50,000 characters per skill. So `node scripts/pack-assist.mjs` packs `~/Downloads/page-tour.zip`:
+- `dt-assist/assist-skill.md` as its `SKILL.md`, worded as one `dtctl exec function` call per step, plus `dt-assist/about.md` and the references.
+- `scripts/assist-engine.mjs` bundled with `lib/`, the queries and the template into one engine for the Dynatrace function runtime, gzipped and base64-encoded as `part-N.md` pieces, plus `run.md`. Skill files are tenant documents, so `run.md` reads the parts, checks each against its hash, unpacks them with `DecompressionStream` and runs them with `new Function`, which the runtime marks deprecated. The engine keeps each tour's data in a private `page-tour-work` document and publishes with the documents API.
+
+## what-sessions-do
+
+Not a deck and not a Page yet: one self-contained HTML file. It began as a mode of the `tools` plugin's `user-journeys` and now lives only here. Claude maps pages to tasks and request signatures to actions (`references/task-mapping.md`), audits 20 random sessions, then builds.
+
+| Path | Role |
+|---|---|
+| `scripts/build-sessions.mjs` | `--preview` and `--audit` for mapping, then the build; `--self-test` checks session naming, engagement and visits |
+| `assets/sessions.html.tmpl` | the report: hash-routed views, view transitions, Sankeys that morph when toggled, search, print path |
+| `assets/sankey-core.js` | Sankey layout input and the traces behind every highlight |
+| `references/task-mapping.md` | the judgement rules for merges, tasks, actions and the audit |
+
