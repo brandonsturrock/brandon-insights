@@ -1,12 +1,15 @@
 # Development Plugin
 
-Claude Code skills for building Dynatrace AppEngine apps.
+Claude Code skills for building Dynatrace AppEngine apps and Dynatrace Assist skills.
 
 ## Skills
 
 | Skill | Description |
 |---|---|
 | [dt-ui-wizard](skills/dt-ui-wizard/README.md) | Strato design system guide — component selection, tokens, layout, patterns for dt-app UI development |
+| [dt-assist-build](skills/dt-assist-build/SKILL.md) | Build a Dynatrace Assist skill: what Assist and the function runtime allow, the engine contract, and `pack.mjs`, which checks the Knowledge Base limits and writes the zip |
+| [dt-assist-port](skills/dt-assist-port/SKILL.md) | Convert a standalone Claude skill into a Dynatrace Assist skill (uses dt-assist-build) |
+| [dt-dashboard-mockup](skills/dt-dashboard-mockup/SKILL.md) | Mock up a Dynatrace dashboard from a description: tiles, layout, visualizations and sample data as an HTML page, no queries |
 
 ## Installation
 
