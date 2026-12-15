@@ -1,0 +1,5 @@
+{
+  "name": "dtc",
+  "description": "dtc CLI for the Dynatrace classic API, plus skills for USQL user-session queries and Metrics API v2 timeseries",
+  "version": "0.1.0"
+}
