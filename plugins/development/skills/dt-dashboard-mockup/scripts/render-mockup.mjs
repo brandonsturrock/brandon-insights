@@ -656,7 +656,7 @@ export function render(spec) {
     return `<tr><td>${esc(t.title ?? `Tile ${id}`)}</td><td><code>${t.visualization}</code></td><td>x${L.x} y${L.y} · ${L.w}×${L.h}</td><td>${esc(t.mock.data)}</td><td>${esc(t.mock.notes ?? "")}</td></tr>`; }).join("");
   const vars = (c.variables ?? []).filter((v) => v.visible !== false).map((v) => { const d = [v.defaultValue ?? (v.type === "csv" ? String(v.input ?? "").split(",")[0] : "")].flat();
     return `<label class="var"><span>${esc(v.key)}</span><button class="btn outline">${esc(d[0] ?? "")}${d.length > 1 ? `<span class="more">+${d.length - 1}</span>` : ""}${ICON.chev}</button></label>`; }).join("");
-  const css = readFileSync(new URL("../assets/strato.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../assets/strato.css", import.meta.url), "utf8") + FONTS;
   return `<!DOCTYPE html>
 <html lang="en" data-theme="${spec.mockup?.theme === "light" ? "light" : "dark"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(spec.name)} · dashboard mockup</title>
@@ -703,7 +703,7 @@ svg{display:block;overflow:visible}.ax{font-size:12px;fill:var(--tx2)}.center{fo
 .pie{display:flex;gap:20px;align-items:center;height:100%}.pie.col{flex-direction:column;gap:4px}.plegend{flex-direction:column;padding:0}.plegend b,.legend b{margin-left:8px;color:var(--tx2);font-weight:400}
 .single{display:flex;flex-direction:column;justify-content:center;flex:1;gap:2px;text-align:center}
 .svlabel{font-size:14px;color:var(--tx2)}.pfx{display:inline-flex;vertical-align:middle;margin-right:8px}.pfx svg{width:.7em;height:.7em}
-.big{font-weight:var(--dt-typography-display-level-3-weight);font-family:var(--dt-typography-display-level-3-family);line-height:1.1;font-variant-numeric:tabular-nums}
+.big{font-weight:var(--dt-typography-display-level-3-weight);font-family:var(--dt-typography-display-level-3-family);line-height:1.1}
 .sub{display:flex;gap:12px;font-size:12px;color:var(--tx2);align-items:center;justify-content:center}
 .meter{position:relative;height:10px;width:100%;background:var(--dt-colors-background-field-neutral-emphasized);border-radius:2px}.meter span{display:block;height:100%;border-radius:2px}
 .mscale{display:flex;justify-content:space-between;width:100%;font-size:12px;color:var(--tx2)}
@@ -735,6 +735,10 @@ ${tiles}
 <table><thead><tr><th>Tile</th><th>Visualization</th><th>Layout</th><th>Real query returns</th><th>Notes</th></tr></thead><tbody>${notes}</tbody></table></section>
 </div></body></html>`;
 }
+
+// DT Flow, embedded under the family name the Strato tokens ask for ("DynatraceFlow"), so the page needs no installed font
+const FONTS = [[400, "Regular"], [500, "Medium"], [600, "Semibold"], [700, "Bold"]].map(([w, n]) =>
+  `@font-face{font-family:DynatraceFlow;font-weight:${w};font-style:normal;font-display:block;src:url(data:font/otf;base64,${readFileSync(new URL(`../assets/fonts/DTFlow-${n}.otf`, import.meta.url)).toString("base64")}) format("opentype")}`).join("\n");
 
 const i = (d) => `<svg class="i" viewBox="0 0 16 16">${d}</svg>`;
 const ICON = {
