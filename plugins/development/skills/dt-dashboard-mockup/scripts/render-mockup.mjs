@@ -5,6 +5,7 @@
 // Every option is checked against assets/options.json, harvested from live dashboards.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { leaves } from "./harvest-options.mjs";
 
 const OPTIONS = JSON.parse(readFileSync(new URL("../assets/options.json", import.meta.url), "utf8"));
@@ -830,8 +831,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try { spec = JSON.parse(readFileSync(inp, "utf8")); } catch (e) { console.error(`Cannot read ${inp}: ${e.message}`); process.exit(2); }
   try {
     writeFileSync(`${base}.html`, render(spec));
-    for (const w of lint(spec)) console.error(`Warning: ${w}`);
+    const warns = lint(spec), n = Object.values(spec.content.tiles).filter((t) => t.type === "data").length;
+    for (const w of warns) console.error(`Warning: ${w}`);
+    console.error(`Checked: ${spec.mockup.type}, ${n} data tiles, ${warns.length} warning${warns.length === 1 ? "" : "s"}`);
     if (flag === "--export") writeFileSync(`${base}.dashboard.json`, JSON.stringify(toDashboard(spec), null, 2) + "\n");
   } catch (e) { console.error(e.message); process.exit(1); }
-  console.log(`${base}.html${flag === "--export" ? `\n${base}.dashboard.json` : ""}`);
+  console.log(`${resolve(base)}.html${flag === "--export" ? `\n${resolve(base)}.dashboard.json` : ""}`);
 }

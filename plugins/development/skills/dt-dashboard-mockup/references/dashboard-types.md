@@ -2,6 +2,8 @@
 
 Every mockup has one `mockup.type`. The type sets who the dashboard is for, how much it shows and how it is laid out. Density follows the audience: an executive dashboard is a short glance, and the technical types are denser.
 
+Skeletons list rows top to bottom: `viz what [w×h]`, `×3` after the size means three of them side by side, and `|` separates tiles in one row. They are the minimum shape; add rows within the budget when the ask needs them.
+
 **Everywhere:**
 - The first row of data tiles is a band of `singleValue` headline numbers. Put the most important number top-left.
 - Head sections with `### Heading` markdown tiles (`h: 1`): `w: 24`, or two `w: 12` headings over a 12+12 pair.

@@ -13,6 +13,7 @@ Field names for `mock.data` briefs, taken from the Dynatrace Semantic Dictionary
 Dimensions: `frontend.name`, `page.name`, `view.name`, `browser.name`, `os.name`, `device.type`, `geo.country.iso_code`, `geo.city.name`, `dt.rum.user_type`.
 
 ## Web
+- **Releases:** web has no version field (`app.version` is mobile only). Compare web releases by timeframe, or by a version the app sets as a custom property, and say so in `mock.notes`.
 - **Pages:** `page.name`, `page.url.path`, `view.name`, `navigation.type`.
 - **Vitals:** `web_vitals.largest_contentful_paint`, `interaction_to_next_paint`, `first_contentful_paint`, `time_to_first_byte` and `cumulative_layout_shift`. The CLS metric is stored ×10,000.
   - Good / poor thresholds: LCP 2.5 / 4 s, INP 200 / 500 ms, CLS 0.1 / 0.25, TTFB 800 / 1,800 ms, FCP 1.8 / 3 s.
