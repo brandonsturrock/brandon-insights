@@ -25,8 +25,9 @@ t.visualizationSettings.chartSettings.glow = true;
 t.visualizationSettings.unitsOverrides[0].identifier = "nope";
 bad.content.tiles["10"].visualization = "bandChart";
 bad.content.layouts["7"].x = 6;
+bad.content.tiles["0"].content = "## Right now\n\nFirst line\n\nSecond line";
 const errs = validate(bad);
-for (const want of [/curve = "wiggly" isn't a real value/, /"chartSettings.glow" isn't an option/, /names field "nope"/, /bandChart can't be mocked/, /tile 7 overlaps tile 6/])
+for (const want of [/curve = "wiggly" isn't a real value/, /"chartSettings.glow" isn't an option/, /names field "nope"/, /bandChart can't be mocked/, /tile 7 overlaps tile 6/, /tile 0: markdown is cut off at h 2 .*make it h 3/])
   assert.ok(errs.some((e) => want.test(e)), `expected ${want} in:\n${errs.join("\n")}`);
 
 const ms = formatter({ unitsOverrides: [{ identifier: "x", unitCategory: "time", baseUnit: "millisecond" }] }, "x");

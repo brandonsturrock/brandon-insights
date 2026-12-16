@@ -20,7 +20,7 @@ The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `var
 
 ## Design rules
 
-- **Story top to bottom:** headline KPIs, then trends, then breakdowns, then detail tables. Head each section with a markdown tile (`w: 24, h: 1`, `## Heading`).
+- **Story top to bottom:** headline KPIs, then trends, then breakdowns, then detail tables. Head each section with a markdown tile (`w: 24, h: 2`, `## Heading`). Markdown tiles never scroll: the render fails if the content won't fit, and says what `h` it needs.
 - **Sizes:** KPI 4–6 × 3–4 (a sparkline needs 4). Trends 12–24 × 6–8. Breakdowns 8–12 × 6–8. Tables 12–24 × 7 or more. Rows add up to 24, and tiles never overlap.
 - **8–15 data tiles.** More than that means two dashboards. Say so.
 - **Pick the viz by the job it does:** one number → `singleValue`, or `gauge`/`meterBar` against a target. Change over time → `lineChart`, `areaChart` for volume, `barChart` for stacked counts. Compare categories → `categoricalBarChart` (sorted, 10 bars at most). Part of a whole with 2–5 parts → `donutChart`/`pieChart`. Distribution → `histogram`. Many entities' health → `honeycomb`. Two dimensions → `heatmap`. Correlation → `scatterplot`. Lists to act on → `table`.
@@ -46,7 +46,7 @@ The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `var
              "timeframe": { "tileTimeframe": { "from": "now()-7d", "to": "now()" }, "tileTimeframeEnabled": true },  // optional override
              "mock": { "data": "p75 LCP of page summaries", "notes": "Good < 2.5 s", "records": [{ "lcp": 2860 }] } }
     },
-    "layouts": { "0": { "x": 0, "y": 0, "w": 24, "h": 1 }, "1": { "x": 0, "y": 1, "w": 6, "h": 4 } }
+    "layouts": { "0": { "x": 0, "y": 0, "w": 24, "h": 2 }, "1": { "x": 0, "y": 2, "w": 6, "h": 4 } }
   }
 }
 ```

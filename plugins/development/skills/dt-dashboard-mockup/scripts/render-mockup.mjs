@@ -122,7 +122,12 @@ export function validate(spec) {
       if (!(L.w >= 1 && L.x >= 0 && L.x + L.w <= COLS)) e.push(`${n}: x + w = ${L.x + L.w} is past column ${COLS}`);
       if (!(L.h >= 1 && L.y >= 0)) e.push(`${n}: needs y >= 0 and h >= 1`);
     }
-    if (t.type === "markdown") { if (typeof t.content !== "string") e.push(`${n}: markdown needs "content"`); continue; }
+    if (t.type === "markdown") {
+      if (typeof t.content !== "string") e.push(`${n}: markdown needs "content"`);
+      else if (L) { const need = markdownHeight(t.content, L.w * COLW + (L.w - 1) * GAP), rows = Math.ceil((need + GAP) / (ROW + GAP));
+        if (rows > L.h) e.push(`${n}: markdown is cut off at h ${L.h} (tiles never scroll); make it h ${rows}`); }
+      continue;
+    }
     if (t.type !== "data") { e.push(`${n}: type "${t.type}" isn't mocked; use data or markdown`); continue; }
     if (UNSUPPORTED[t.visualization]) { e.push(`${n}: ${t.visualization} can't be mocked (${UNSUPPORTED[t.visualization]})`); continue; }
     if (!SUPPORTED.includes(t.visualization)) { e.push(`${n}: visualization "${t.visualization}" isn't one of ${SUPPORTED.join(", ")}`); continue; }
@@ -625,6 +630,23 @@ function markdown(text = "") {
   return out.join("");
 }
 
+// Pixel height of rendered markdown in a tile W wide, matching the .md styles (14px/20px body text, ~7px per character)
+function markdownHeight(text, W) {
+  const HEAD = { 1: 48, 2: 41, 3: 31, 4: 26, 5: 24, 6: 24 }, line = (s, px = 20) => px * Math.max(1, Math.ceil((s.length * 7) / (W - 16)));
+  let h = 8, list = false;
+  for (const l of text.split("\n")) {
+    const hd = /^(#{1,6})\s+(.*)/.exec(l), li = /^\s*([-*]|\d+\.)\s+(.*)/.exec(l);
+    if (!li && list) { h += 8; list = false; }
+    if (hd) h += HEAD[hd[1].length] - 20 + line(hd[2], 20 * (HEAD[hd[1].length] / 41));
+    else if (/^(-{3,}|\*{3,})\s*$/.test(l)) h += 17;
+    else if (/^\s*\|?\s*:?-{2,}/.test(l)) continue;
+    else if (/^\s*\|/.test(l)) h += 29;
+    else if (li) { list = true; h += 4 + line(li[2]); }
+    else if (l.trim()) h += 4 + line(l);
+  }
+  return h + (list ? 8 : 0);
+}
+
 function body(t, rows, W, H, tf) {
   const m = model(t, rows), v = t.visualization;
   if (TIME.includes(v)) return timeChart(t, m, W, H, tf);
@@ -689,7 +711,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stro
 .lr{display:flex;gap:12px;align-items:flex-start}.legend.col{flex-direction:column;gap:6px;padding-top:8px;min-width:0}.more{font-size:12px;color:var(--tx2)}
 .tile h3{margin:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .body{padding:0 ${PAD}px;overflow:auto;display:flex;flex-direction:column}.body.nohead{padding-top:${PAD}px}
-.md{background:var(--tile);border-radius:var(--dt-borders-radius-container-default);padding:4px 8px;overflow:auto}
+.md{background:var(--tile);border-radius:var(--dt-borders-radius-container-default);padding:4px 8px;overflow:hidden}
 .md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:0 0 6px;font-weight:600;line-height:1.25}.md h1{font-size:28px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
 .md h2{font-size:24px;padding-bottom:4px;border-bottom:1px solid var(--bd)}.md h3{font-size:20px}.md h4{font-size:16px}.md h5,.md h6{font-size:14px}
 .md p,.md li{margin:2px 0}.md ul,.md ol{margin:4px 0;padding-left:20px}.md hr{border:0;border-top:1px solid var(--bd);margin:8px 0}.md a{color:var(--primary)}
