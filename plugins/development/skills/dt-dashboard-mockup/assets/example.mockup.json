@@ -1,9 +1,9 @@
 {
   "name": "Checkout experience",
-  "mockup": {"description": "For the web team: is checkout fast and error-free right now, and where do we look when it isn't?", "theme": "dark"},
+  "mockup": {"description":"For the web team: is checkout fast and error-free right now, and where do we look when it isn't?","theme":"dark"},
   "content": {
     "version": 21,
-    "settings": {"defaultTimeframe": {"enabled": true, "value": {"from": "now()-24h", "to": "now()"}}},
+    "settings": {"defaultTimeframe":{"enabled":true,"value":{"from":"now()-24h","to":"now()"}}},
     "variables": [
       {
         "key": "Frontend",
@@ -17,7 +17,7 @@
       }
     ],
     "tiles": {
-      "0": {"type": "markdown", "content": "## Right now"},
+      "0": {"type":"markdown","content":"## Right now"},
       "1": {
         "type": "data",
         "title": "p75 LCP",
@@ -27,8 +27,8 @@
             "recordField": "lcp",
             "label": "Largest Contentful Paint",
             "colorThresholdTarget": "background",
-            "trend": {"isVisible": true, "isInverseTrend": true},
-            "sparklineSettings": {"isVisible": true, "record": "trend", "variant": "area"}
+            "trend": {"isVisible":true,"isInverseTrend":true},
+            "sparklineSettings": {"isVisible":true,"record":"trend","variant":"area"}
           },
           "thresholds": [
             {
@@ -37,18 +37,18 @@
               "title": "",
               "isEnabled": true,
               "rules": [
-                {"id": 0, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}, "comparator": "≥", "label": "", "value": 0},
-                {"id": 1, "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}, "comparator": "≥", "label": "", "value": 2500},
-                {"id": 2, "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}, "comparator": "≥", "label": "", "value": 4000}
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"},"comparator":"≥","label":"","value":0},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":2500},
+                {"id":2,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":4000}
               ]
             }
           ],
-          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+          "unitsOverrides": [{"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":null,"suffix":"","delimiter":false}]
         },
         "mock": {
-          "data": "p75 LCP of page summaries for $Frontend, plus an hourly p75 array for the sparkline (user.events)",
+          "data": "p75 web_vitals.largest_contentful_paint over page summaries where frontend.name == $Frontend, plus an hourly p75 array for the sparkline; ns converted to ms",
           "notes": "Good < 2.5 s, poor ≥ 4 s",
-          "records": [{"lcp": 2860, "interval": "1h", "trend": {"gen": {"base": 2700, "noise": 0.06, "trend": 0.08}}}]
+          "records": [{"lcp":2860,"interval":"1h","trend":{"gen":{"base":2700,"noise":0.06,"trend":0.08}}}]
         }
       },
       "2": {
@@ -56,11 +56,11 @@
         "title": "Sessions",
         "visualization": "singleValue",
         "visualizationSettings": {
-          "singleValue": {"recordField": "sessions", "label": "Sessions", "trend": {"isVisible": true}, "sparklineSettings": {"isVisible": true, "record": "trend"}}
+          "singleValue": {"recordField":"sessions","label":"Sessions","trend":{"isVisible":true},"sparklineSettings":{"isVisible":true,"record":"trend"}}
         },
         "mock": {
-          "data": "Count of sessions for $Frontend, plus an hourly count array (user.sessions)",
-          "records": [{"sessions": 48210, "interval": "1h", "trend": {"gen": {"base": 2000, "noise": 0.12, "trend": 0.06}}}]
+          "data": "Count of user.sessions for $Frontend (dt.rum.user_type == \"real_user\"), plus an hourly count array",
+          "records": [{"sessions":48210,"interval":"1h","trend":{"gen":{"base":2000,"noise":0.12,"trend":0.06}}}]
         }
       },
       "3": {
@@ -68,7 +68,7 @@
         "title": "Checkout conversion",
         "visualization": "gauge",
         "visualizationSettings": {
-          "valueBoundaries": {"min": {"mode": "custom", "value": 0}, "max": {"mode": "custom", "value": 10}},
+          "valueBoundaries": {"min":{"mode":"custom","value":0},"max":{"mode":"custom","value":10}},
           "thresholds": [
             {
               "id": 0,
@@ -76,22 +76,25 @@
               "title": "",
               "isEnabled": true,
               "rules": [
-                {"id": 0, "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}, "comparator": "≥", "label": "", "value": 0},
-                {"id": 1, "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}, "comparator": "≥", "label": "", "value": 2.5},
-                {"id": 2, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}, "comparator": "≥", "label": "", "value": 3.5}
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":0},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":2.5},
+                {"id":2,"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"},"comparator":"≥","label":"","value":3.5}
               ]
             }
           ],
-          "unitsOverrides": [{"identifier": "conversion", "unitCategory": "percentage", "baseUnit": "percent", "displayUnit": null, "decimals": 1, "suffix": "", "delimiter": false}]
+          "unitsOverrides": [{"identifier":"conversion","unitCategory":"percentage","baseUnit":"percent","displayUnit":null,"decimals":1,"suffix":"","delimiter":false}]
         },
-        "mock": {"data": "Sessions reaching /checkout/confirm divided by sessions with a cart view, %", "records": [{"conversion": 3.4}]}
+        "mock": {
+          "data": "Sessions reaching /checkout/confirm divided by sessions that viewed /cart (user.events page summaries by dt.rum.session.id), %",
+          "records": [{"conversion":3.4}]
+        }
       },
       "4": {
         "type": "data",
         "title": "JS error rate",
         "visualization": "meterBar",
         "visualizationSettings": {
-          "valueBoundaries": {"max": {"mode": "custom", "value": 5}},
+          "valueBoundaries": {"max":{"mode":"custom","value":5}},
           "thresholds": [
             {
               "id": 0,
@@ -99,17 +102,17 @@
               "title": "",
               "isEnabled": true,
               "rules": [
-                {"id": 0, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}, "comparator": "≥", "label": "", "value": 0},
-                {"id": 1, "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}, "comparator": "≥", "label": "", "value": 1},
-                {"id": 2, "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}, "comparator": "≥", "label": "", "value": 3}
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"},"comparator":"≥","label":"","value":0},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":1},
+                {"id":2,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":3}
               ]
             }
           ],
-          "unitsOverrides": [{"identifier": "error_rate", "unitCategory": "percentage", "baseUnit": "percent", "displayUnit": null, "decimals": 1, "suffix": "", "delimiter": false}]
+          "unitsOverrides": [{"identifier":"error_rate","unitCategory":"percentage","baseUnit":"percent","displayUnit":null,"decimals":1,"suffix":"","delimiter":false}]
         },
-        "mock": {"data": "Share of page views with at least one JS error, %", "records": [{"error_rate": 1.8}]}
+        "mock": {"data":"Share of page summaries with error.exception_count > 0, %","records":[{"error_rate":1.8}]}
       },
-      "5": {"type": "markdown", "content": "## Trends"},
+      "5": {"type":"markdown","content":"## Trends"},
       "6": {
         "type": "data",
         "title": "p75 LCP",
@@ -118,8 +121,8 @@
           "chartSettings": {
             "curve": "smooth",
             "pointsDisplay": "never",
-            "legend": {"hidden": true},
-            "leftYAxisSettings": {"label": "p75", "isLabelVisible": false},
+            "legend": {"hidden":true},
+            "leftYAxisSettings": {"label":"p75","isLabelVisible":false},
             "thresholdRules": [
               {
                 "mode": "range",
@@ -129,29 +132,29 @@
                 "position": "left",
                 "colorMode": "single-color",
                 "strokeOnly": false,
-                "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}
+                "color": {"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}
               }
             ]
           },
-          "unitsOverrides": [{"identifier": "LCP", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+          "unitsOverrides": [{"identifier":"LCP","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":null,"suffix":"","delimiter":false}]
         },
         "mock": {
-          "data": "makeTimeseries p75 of LCP over page summaries, 30 min buckets",
+          "data": "timeseries p75 of dt.frontend.web.page.largest_contentful_paint (ms), 30 min buckets",
           "notes": "Shaded band is the LCP 'good' range",
-          "records": [{"interval": "30m", "LCP": {"gen": {"base": 2600, "noise": 0.08, "spike": {"at": 0.72, "x": 1.5}}}}]
+          "records": [{"interval":"30m","LCP":{"gen":{"base":2600,"noise":0.08,"spike":{"at":0.72,"x":1.5}}}}]
         }
       },
       "7": {
         "type": "data",
         "title": "Requests by status class",
         "visualization": "barChart",
-        "visualizationSettings": {"chartSettings": {"legend": {"position": "bottom"}, "colorPalette": "categorical"}},
+        "visualizationSettings": {"chartSettings":{"legend":{"position":"bottom"},"colorPalette":"categorical"}},
         "mock": {
-          "data": "XHR/fetch request count per hour, by HTTP status class",
+          "data": "dt.frontend.request.count per hour, split by http.response.status_code class (user.events where characteristics.has_request)",
           "records": [
-            {"interval": "1h", "status": "2xx", "requests": {"gen": {"base": 1800, "noise": 0.15}}},
-            {"interval": "1h", "status": "4xx", "requests": {"gen": {"base": 120, "noise": 0.3}}},
-            {"interval": "1h", "status": "5xx", "requests": {"gen": {"base": 40, "noise": 0.5, "spike": {"at": 0.72, "x": 4}}}}
+            {"interval":"1h","status":"2xx","requests":{"gen":{"base":1800,"noise":0.15}}},
+            {"interval":"1h","status":"4xx","requests":{"gen":{"base":120,"noise":0.3}}},
+            {"interval":"1h","status":"5xx","requests":{"gen":{"base":40,"noise":0.5,"spike":{"at":0.72,"x":4}}}}
           ]
         }
       },
@@ -159,33 +162,33 @@
         "type": "data",
         "title": "Errors by type",
         "visualization": "areaChart",
-        "visualizationSettings": {"chartSettings": {"legend": {"position": "right"}, "seriesOverrides": [{"seriesId": ["Request errors"], "override": {"geometry": "line"}}]}},
+        "visualizationSettings": {"chartSettings":{"legend":{"position":"right"},"seriesOverrides":[{"seriesId":["Request errors"],"override":{"geometry":"line"}}]}},
         "mock": {
-          "data": "Error events per 30 min by error type, user.events where characteristics.has_error",
+          "data": "dt.frontend.error.count per 30 min by error.type",
           "records": [
-            {"interval": "30m", "type": "JS errors", "errors": {"gen": {"base": 300, "noise": 0.2, "trend": 0.2}}},
-            {"interval": "30m", "type": "Request errors", "errors": {"gen": {"base": 140, "noise": 0.25}}}
+            {"interval":"30m","type":"JS errors","errors":{"gen":{"base":300,"noise":0.2,"trend":0.2}}},
+            {"interval":"30m","type":"Request errors","errors":{"gen":{"base":140,"noise":0.25}}}
           ]
         }
       },
-      "9": {"type": "markdown", "content": "## Where to look"},
+      "9": {"type":"markdown","content":"## Where to look"},
       "10": {
         "type": "data",
         "title": "Slowest pages, p75 LCP",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
-          "chartSettings": {"categoricalBarChartSettings": {"layout": "horizontal", "isValueLabelVisible": true}},
-          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [{"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":null,"suffix":"","delimiter":false}]
         },
         "mock": {
-          "data": "p75 LCP by page.name, top 6 (summarize percentile(lcp, 75), by: {page.name} | sort | limit 6)",
+          "data": "p75 web_vitals.largest_contentful_paint by page.name over page summaries, top 6",
           "records": [
-            {"page": "/checkout/payment", "lcp": 4120},
-            {"page": "/product/[id]", "lcp": 3310},
-            {"page": "/cart", "lcp": 2980},
-            {"page": "/checkout/shipping", "lcp": 2760},
-            {"page": "/", "lcp": 2140},
-            {"page": "/search", "lcp": 1880}
+            {"page":"/checkout/payment","lcp":4120},
+            {"page":"/product/[id]","lcp":3310},
+            {"page":"/cart","lcp":2980},
+            {"page":"/checkout/shipping","lcp":2760},
+            {"page":"/","lcp":2140},
+            {"page":"/search","lcp":1880}
           ]
         }
       },
@@ -193,10 +196,10 @@
         "type": "data",
         "title": "Sessions by device",
         "visualization": "donutChart",
-        "visualizationSettings": {"chartSettings": {"circleChartSettings": {"valueType": "relative", "showTotalValue": true}, "legend": {"position": "right"}}},
+        "visualizationSettings": {"chartSettings":{"circleChartSettings":{"valueType":"relative","showTotalValue":true},"legend":{"position":"right"}}},
         "mock": {
-          "data": "Sessions by device.type",
-          "records": [{"device": "Desktop", "sessions": 26100}, {"device": "Mobile", "sessions": 19800}, {"device": "Tablet", "sessions": 2310}]
+          "data": "Sessions by device.type (user.sessions)",
+          "records": [{"device":"Desktop","sessions":26100},{"device":"Mobile","sessions":19800},{"device":"Tablet","sessions":2310}]
         }
       },
       "12": {
@@ -206,11 +209,11 @@
         "visualizationSettings": {
           "honeycomb": {
             "shape": "hexagon",
-            "labels": {"showLabels": false},
-            "legend": {"hidden": true},
+            "labels": {"showLabels":false},
+            "legend": {"hidden":true},
             "colorMode": "color-palette",
             "colorPalette": "red-green-inverted",
-            "dataMappings": {"value": "failure_rate"}
+            "dataMappings": {"value":"failure_rate"}
           },
           "unitsOverrides": [
             {
@@ -225,21 +228,21 @@
           ]
         },
         "mock": {
-          "data": "Failure rate per service called from checkout pages (spans)",
+          "data": "Failure rate of backend services called from checkout pages (spans); supporting backend tile",
           "notes": "Click-through to the Services app",
           "records": [
-            {"service": "cart", "failure_rate": 0.2},
-            {"service": "checkout", "failure_rate": 2.9},
-            {"service": "payment", "failure_rate": 4.1},
-            {"service": "shipping", "failure_rate": 0.4},
-            {"service": "currency", "failure_rate": 0.1},
-            {"service": "email", "failure_rate": 0.3},
-            {"service": "product-catalog", "failure_rate": 0.6},
-            {"service": "recommendation", "failure_rate": 1.2},
-            {"service": "ad", "failure_rate": 0.1},
-            {"service": "quote", "failure_rate": 0.2},
-            {"service": "fraud-detection", "failure_rate": 1.7},
-            {"service": "accounting", "failure_rate": 0.1}
+            {"service":"cart","failure_rate":0.2},
+            {"service":"checkout","failure_rate":2.9},
+            {"service":"payment","failure_rate":4.1},
+            {"service":"shipping","failure_rate":0.4},
+            {"service":"currency","failure_rate":0.1},
+            {"service":"email","failure_rate":0.3},
+            {"service":"product-catalog","failure_rate":0.6},
+            {"service":"recommendation","failure_rate":1.2},
+            {"service":"ad","failure_rate":0.1},
+            {"service":"quote","failure_rate":0.2},
+            {"service":"fraud-detection","failure_rate":1.7},
+            {"service":"accounting","failure_rate":0.1}
           ]
         }
       },
@@ -248,21 +251,21 @@
         "title": "LCP distribution",
         "visualization": "histogram",
         "visualizationSettings": {
-          "histogram": {"legend": {"hidden": true}},
-          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+          "histogram": {"legend":{"hidden":true}},
+          "unitsOverrides": [{"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":null,"suffix":"","delimiter":false}]
         },
         "mock": {
-          "data": "Page loads bucketed by LCP: summarize count(), by: {range(lcp, 500ms)}",
+          "data": "Page summaries bucketed by LCP: summarize count(), by:{range(web_vitals.largest_contentful_paint, 500ms)}",
           "records": [
-            {"lcp": {"start": 0, "end": 500}, "loads": 1200},
-            {"lcp": {"start": 500, "end": 1000}, "loads": 5400},
-            {"lcp": {"start": 1000, "end": 1500}, "loads": 9100},
-            {"lcp": {"start": 1500, "end": 2000}, "loads": 10200},
-            {"lcp": {"start": 2000, "end": 2500}, "loads": 8400},
-            {"lcp": {"start": 2500, "end": 3000}, "loads": 5600},
-            {"lcp": {"start": 3000, "end": 3500}, "loads": 3300},
-            {"lcp": {"start": 3500, "end": 4000}, "loads": 2100},
-            {"lcp": {"start": 4000, "end": 4500}, "loads": 1300}
+            {"lcp":{"start":0,"end":500},"loads":1200},
+            {"lcp":{"start":500,"end":1000},"loads":5400},
+            {"lcp":{"start":1000,"end":1500},"loads":9100},
+            {"lcp":{"start":1500,"end":2000},"loads":10200},
+            {"lcp":{"start":2000,"end":2500},"loads":8400},
+            {"lcp":{"start":2500,"end":3000},"loads":5600},
+            {"lcp":{"start":3000,"end":3500},"loads":3300},
+            {"lcp":{"start":3500,"end":4000},"loads":2100},
+            {"lcp":{"start":4000,"end":4500},"loads":1300}
           ]
         }
       },
@@ -273,9 +276,9 @@
         "visualizationSettings": {
           "table": {
             "rowDensity": "condensed",
-            "sortBy": [{"columnId": "[\"sessions\"]", "direction": "descending"}],
+            "sortBy": [{"columnId":"[\"sessions\"]","direction":"descending"}],
             "enableSparklines": true,
-            "hiddenColumns": [["timeframe"], ["interval"]]
+            "hiddenColumns": [["timeframe"],["interval"]]
           },
           "thresholds": [
             {
@@ -284,36 +287,36 @@
               "title": "",
               "isEnabled": true,
               "rules": [
-                {"id": 0, "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}, "comparator": "≥", "label": "", "value": 300},
-                {"id": 1, "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}, "comparator": "≥", "label": "", "value": 1000}
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":300},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":1000}
               ]
             }
           ]
         },
         "mock": {
-          "data": "Error events grouped by error.message: top page, affected sessions and an hourly count array",
+          "data": "Exceptions (characteristics.has_exception) grouped by exception.message: top page.name, distinct dt.rum.session.id and an hourly count array",
           "records": [
             {
               "error": "TypeError: Cannot read properties of undefined (reading 'price')",
               "page": "/checkout/payment",
               "sessions": 1204,
               "interval": "1h",
-              "trend": {"gen": {"base": 50, "noise": 0.3, "spike": {"at": 0.72, "x": 3}}}
+              "trend": {"gen":{"base":50,"noise":0.3,"spike":{"at":0.72,"x":3}}}
             },
             {
               "error": "ChunkLoadError: Loading chunk 412 failed",
               "page": "/product/[id]",
               "sessions": 655,
               "interval": "1h",
-              "trend": {"gen": {"base": 27, "noise": 0.3}}
+              "trend": {"gen":{"base":27,"noise":0.3}}
             },
-            {"error": "ReferenceError: gtag is not defined", "page": "/", "sessions": 402, "interval": "1h", "trend": {"gen": {"base": 17, "noise": 0.2}}},
+            {"error":"ReferenceError: gtag is not defined","page":"/","sessions":402,"interval":"1h","trend":{"gen":{"base":17,"noise":0.2}}},
             {
               "error": "NetworkError when attempting to fetch resource",
               "page": "/cart",
               "sessions": 188,
               "interval": "1h",
-              "trend": {"gen": {"base": 8, "noise": 0.4}}
+              "trend": {"gen":{"base":8,"noise":0.4}}
             }
           ]
         }
@@ -322,88 +325,88 @@
         "type": "data",
         "title": "Traffic by hour and weekday",
         "visualization": "heatmap",
-        "timeframe": {"tileTimeframe": {"from": "now()-28d", "to": "now()"}, "tileTimeframeEnabled": true},
-        "visualizationSettings": {"dataMapping": {"xAxis": "hour", "yAxis": "weekday", "bucketValue": "sessions"}},
+        "timeframe": {"tileTimeframe":{"from":"now()-28d","to":"now()"},"tileTimeframeEnabled":true},
+        "visualizationSettings": {"dataMapping":{"xAxis":"hour","yAxis":"weekday","bucketValue":"sessions"}},
         "mock": {
-          "data": "Session starts by hour of day × weekday (strings), last 4 weeks",
+          "data": "user.sessions by hour of day × weekday of start_time, as strings, last 4 weeks",
           "records": [
-            {"hour": "00:00", "weekday": "Mon", "sessions": 125},
-            {"hour": "03:00", "weekday": "Mon", "sessions": 236},
-            {"hour": "06:00", "weekday": "Mon", "sessions": 578},
-            {"hour": "09:00", "weekday": "Mon", "sessions": 920},
-            {"hour": "12:00", "weekday": "Mon", "sessions": 1076},
-            {"hour": "15:00", "weekday": "Mon", "sessions": 866},
-            {"hour": "18:00", "weekday": "Mon", "sessions": 572},
-            {"hour": "21:00", "weekday": "Mon", "sessions": 278},
-            {"hour": "00:00", "weekday": "Tue", "sessions": 203},
-            {"hour": "03:00", "weekday": "Tue", "sessions": 212},
-            {"hour": "06:00", "weekday": "Tue", "sessions": 554},
-            {"hour": "09:00", "weekday": "Tue", "sessions": 896},
-            {"hour": "12:00", "weekday": "Tue", "sessions": 1052},
-            {"hour": "15:00", "weekday": "Tue", "sessions": 944},
-            {"hour": "18:00", "weekday": "Tue", "sessions": 548},
-            {"hour": "21:00", "weekday": "Tue", "sessions": 254},
-            {"hour": "00:00", "weekday": "Wed", "sessions": 179},
-            {"hour": "03:00", "weekday": "Wed", "sessions": 290},
-            {"hour": "06:00", "weekday": "Wed", "sessions": 530},
-            {"hour": "09:00", "weekday": "Wed", "sessions": 872},
-            {"hour": "12:00", "weekday": "Wed", "sessions": 1028},
-            {"hour": "15:00", "weekday": "Wed", "sessions": 920},
-            {"hour": "18:00", "weekday": "Wed", "sessions": 626},
-            {"hour": "21:00", "weekday": "Wed", "sessions": 230},
-            {"hour": "00:00", "weekday": "Thu", "sessions": 155},
-            {"hour": "03:00", "weekday": "Thu", "sessions": 266},
-            {"hour": "06:00", "weekday": "Thu", "sessions": 608},
-            {"hour": "09:00", "weekday": "Thu", "sessions": 848},
-            {"hour": "12:00", "weekday": "Thu", "sessions": 1004},
-            {"hour": "15:00", "weekday": "Thu", "sessions": 896},
-            {"hour": "18:00", "weekday": "Thu", "sessions": 602},
-            {"hour": "21:00", "weekday": "Thu", "sessions": 308},
-            {"hour": "00:00", "weekday": "Fri", "sessions": 131},
-            {"hour": "03:00", "weekday": "Fri", "sessions": 242},
-            {"hour": "06:00", "weekday": "Fri", "sessions": 584},
-            {"hour": "09:00", "weekday": "Fri", "sessions": 926},
-            {"hour": "12:00", "weekday": "Fri", "sessions": 980},
-            {"hour": "15:00", "weekday": "Fri", "sessions": 872},
-            {"hour": "18:00", "weekday": "Fri", "sessions": 578},
-            {"hour": "21:00", "weekday": "Fri", "sessions": 284},
-            {"hour": "00:00", "weekday": "Sat", "sessions": 196},
-            {"hour": "03:00", "weekday": "Sat", "sessions": 178},
-            {"hour": "06:00", "weekday": "Sat", "sessions": 425},
-            {"hour": "09:00", "weekday": "Sat", "sessions": 672},
-            {"hour": "12:00", "weekday": "Sat", "sessions": 788},
-            {"hour": "15:00", "weekday": "Sat", "sessions": 618},
-            {"hour": "18:00", "weekday": "Sat", "sessions": 419},
-            {"hour": "21:00", "weekday": "Sat", "sessions": 220},
-            {"hour": "00:00", "weekday": "Sun", "sessions": 172},
-            {"hour": "03:00", "weekday": "Sun", "sessions": 256},
-            {"hour": "06:00", "weekday": "Sun", "sessions": 401},
-            {"hour": "09:00", "weekday": "Sun", "sessions": 648},
-            {"hour": "12:00", "weekday": "Sun", "sessions": 764},
-            {"hour": "15:00", "weekday": "Sun", "sessions": 696},
-            {"hour": "18:00", "weekday": "Sun", "sessions": 395},
-            {"hour": "21:00", "weekday": "Sun", "sessions": 196}
+            {"hour":"00:00","weekday":"Mon","sessions":125},
+            {"hour":"03:00","weekday":"Mon","sessions":236},
+            {"hour":"06:00","weekday":"Mon","sessions":578},
+            {"hour":"09:00","weekday":"Mon","sessions":920},
+            {"hour":"12:00","weekday":"Mon","sessions":1076},
+            {"hour":"15:00","weekday":"Mon","sessions":866},
+            {"hour":"18:00","weekday":"Mon","sessions":572},
+            {"hour":"21:00","weekday":"Mon","sessions":278},
+            {"hour":"00:00","weekday":"Tue","sessions":203},
+            {"hour":"03:00","weekday":"Tue","sessions":212},
+            {"hour":"06:00","weekday":"Tue","sessions":554},
+            {"hour":"09:00","weekday":"Tue","sessions":896},
+            {"hour":"12:00","weekday":"Tue","sessions":1052},
+            {"hour":"15:00","weekday":"Tue","sessions":944},
+            {"hour":"18:00","weekday":"Tue","sessions":548},
+            {"hour":"21:00","weekday":"Tue","sessions":254},
+            {"hour":"00:00","weekday":"Wed","sessions":179},
+            {"hour":"03:00","weekday":"Wed","sessions":290},
+            {"hour":"06:00","weekday":"Wed","sessions":530},
+            {"hour":"09:00","weekday":"Wed","sessions":872},
+            {"hour":"12:00","weekday":"Wed","sessions":1028},
+            {"hour":"15:00","weekday":"Wed","sessions":920},
+            {"hour":"18:00","weekday":"Wed","sessions":626},
+            {"hour":"21:00","weekday":"Wed","sessions":230},
+            {"hour":"00:00","weekday":"Thu","sessions":155},
+            {"hour":"03:00","weekday":"Thu","sessions":266},
+            {"hour":"06:00","weekday":"Thu","sessions":608},
+            {"hour":"09:00","weekday":"Thu","sessions":848},
+            {"hour":"12:00","weekday":"Thu","sessions":1004},
+            {"hour":"15:00","weekday":"Thu","sessions":896},
+            {"hour":"18:00","weekday":"Thu","sessions":602},
+            {"hour":"21:00","weekday":"Thu","sessions":308},
+            {"hour":"00:00","weekday":"Fri","sessions":131},
+            {"hour":"03:00","weekday":"Fri","sessions":242},
+            {"hour":"06:00","weekday":"Fri","sessions":584},
+            {"hour":"09:00","weekday":"Fri","sessions":926},
+            {"hour":"12:00","weekday":"Fri","sessions":980},
+            {"hour":"15:00","weekday":"Fri","sessions":872},
+            {"hour":"18:00","weekday":"Fri","sessions":578},
+            {"hour":"21:00","weekday":"Fri","sessions":284},
+            {"hour":"00:00","weekday":"Sat","sessions":196},
+            {"hour":"03:00","weekday":"Sat","sessions":178},
+            {"hour":"06:00","weekday":"Sat","sessions":425},
+            {"hour":"09:00","weekday":"Sat","sessions":672},
+            {"hour":"12:00","weekday":"Sat","sessions":788},
+            {"hour":"15:00","weekday":"Sat","sessions":618},
+            {"hour":"18:00","weekday":"Sat","sessions":419},
+            {"hour":"21:00","weekday":"Sat","sessions":220},
+            {"hour":"00:00","weekday":"Sun","sessions":172},
+            {"hour":"03:00","weekday":"Sun","sessions":256},
+            {"hour":"06:00","weekday":"Sun","sessions":401},
+            {"hour":"09:00","weekday":"Sun","sessions":648},
+            {"hour":"12:00","weekday":"Sun","sessions":764},
+            {"hour":"15:00","weekday":"Sun","sessions":696},
+            {"hour":"18:00","weekday":"Sun","sessions":395},
+            {"hour":"21:00","weekday":"Sun","sessions":196}
           ]
         }
       }
     },
     "layouts": {
-      "0": {"x": 0, "y": 0, "w": 24, "h": 1},
-      "1": {"x": 0, "y": 1, "w": 6, "h": 4},
-      "2": {"x": 6, "y": 1, "w": 6, "h": 4},
-      "3": {"x": 12, "y": 1, "w": 6, "h": 4},
-      "4": {"x": 18, "y": 1, "w": 6, "h": 4},
-      "5": {"x": 0, "y": 5, "w": 24, "h": 1},
-      "6": {"x": 0, "y": 6, "w": 12, "h": 7},
-      "7": {"x": 12, "y": 6, "w": 12, "h": 7},
-      "8": {"x": 0, "y": 13, "w": 24, "h": 6},
-      "9": {"x": 0, "y": 19, "w": 24, "h": 1},
-      "10": {"x": 0, "y": 20, "w": 8, "h": 7},
-      "11": {"x": 8, "y": 20, "w": 8, "h": 7},
-      "12": {"x": 16, "y": 20, "w": 8, "h": 7},
-      "13": {"x": 0, "y": 27, "w": 8, "h": 7},
-      "14": {"x": 8, "y": 27, "w": 16, "h": 7},
-      "15": {"x": 0, "y": 34, "w": 24, "h": 6}
+      "0": {"x":0,"y":0,"w":24,"h":1},
+      "1": {"x":0,"y":1,"w":6,"h":4},
+      "2": {"x":6,"y":1,"w":6,"h":4},
+      "3": {"x":12,"y":1,"w":6,"h":4},
+      "4": {"x":18,"y":1,"w":6,"h":4},
+      "5": {"x":0,"y":5,"w":24,"h":1},
+      "6": {"x":0,"y":6,"w":12,"h":7},
+      "7": {"x":12,"y":6,"w":12,"h":7},
+      "8": {"x":0,"y":13,"w":24,"h":6},
+      "9": {"x":0,"y":19,"w":24,"h":1},
+      "10": {"x":0,"y":20,"w":8,"h":7},
+      "11": {"x":8,"y":20,"w":8,"h":7},
+      "12": {"x":16,"y":20,"w":8,"h":7},
+      "13": {"x":0,"y":27,"w":8,"h":7},
+      "14": {"x":8,"y":27,"w":16,"h":7},
+      "15": {"x":0,"y":34,"w":24,"h":6}
     }
   }
 }
