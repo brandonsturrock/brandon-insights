@@ -4,7 +4,8 @@ Every mockup has one `mockup.type`. The type sets who the dashboard is for, how 
 
 **Everywhere:**
 - The first row of data tiles is a band of `singleValue` headline numbers. Put the most important number top-left.
-- Head sections with `### Heading` markdown tiles (`w: 24, h: 1`).
+- Head sections with `### Heading` markdown tiles (`h: 1`): `w: 24`, or two `w: 12` headings over a 12+12 pair.
+- Headline `singleValue` tiles are 3 rows high without a sparkline and 4 with one (the sparkline needs the height).
 - Pair charts 12+12 or 16+8. Put a number beside its trend.
 - Show percentiles (p75, plus p90 for tails), never averages, for durations.
 - Use status colours only from `thresholds`. Use `meterBar` where you would reach for a gauge.
@@ -45,7 +46,7 @@ singleValue ×5–6 [4×3]
 ### Traffic and errors | ### Latency
 barChart requests by status class [12×6] | lineChart p75/p90 [12×6]
 ### Synthetic
-honeycomb monitors [8×6] | lineChart availability by location [16×6]
+honeycomb monitors [8×6] | lineChart availability by monitor [16×6]
 ### Where to look
 table failing requests [12×7] | table slowest pages [12×7]
 ```
@@ -53,7 +54,7 @@ table failing requests [12×7] | table slowest pages [12×7]
 ## errors
 - **For:** frontend and mobile developers, release managers. **Questions:** What is new? What regressed since the last release? What hurts the most users, and where (page, browser, version)? Is it growing?
 - **Budget:** 8–18 data tiles.
-- **Sections:** 1. Health band: error rate with its denominator, users or sessions affected, crash-free sessions % for mobile (target 99.9%, critical 99%), new error groups. 2. Trend by error type. Keep request errors, exceptions, CSP, crashes and ANRs separate. 3. Breakdowns by browser, page and version. 4. The top 10 errors, ranked by users affected.
+- **Sections:** 1. Health band: error rate with its denominator, users or sessions affected, crash-free sessions % for mobile (target 99.9%, critical 99%), new error groups. 2. Trend by error type. Keep request errors, exceptions, CSP, crashes and ANRs separate. 3. Breakdowns by browser, page and version. 4. The top 10 errors, ranked by users affected (distinct `dt.rum.instance.id`).
 - **Use:**
   - `singleValue` with thresholds.
   - Stacked `barChart` by error type.
@@ -104,7 +105,7 @@ table pages: views, p75 LCP, INP, CLS, thresholds [24×7]
 - **Sections:** 1. Page KPIs: page views (the sample size), p75 LCP, INP, CLS, TTFB, error rate. 2. This page against the site baseline. 3. In loading order: server time (TTFB parts), requests, interactivity (INP), stability (CLS). 4. Segments: browser, device, country. 5. Detail tables: requests, exceptions on the page.
 - **Use:**
   - p50/p75/p90 `lineChart`.
-  - Stacked `barChart` of `ttfb.*` parts.
+  - Stacked `barChart` of the RUM `ttfb.*` parts (`frontend-data.md`).
   - `histogram`.
   - A `table` for page vs site.
   - Tables of requests and exceptions.

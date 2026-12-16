@@ -1,6 +1,6 @@
 // node test-render-mockup.mjs — renders the catalogue fixture, exports it, and checks the allowlist guard.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { render, validate, lint, toDashboard, formatter } from "./render-mockup.mjs";
 
 const example = JSON.parse(readFileSync(new URL("./fixtures/catalogue.mockup.json", import.meta.url), "utf8"));
@@ -36,6 +36,14 @@ const warn = lint({ ...structuredClone(example), mockup: { type: "executive" } }
 for (const want of [/^13 data tiles; an executive dashboard has 4-10/, /tile 3 .*gauge doesn't belong/, /tile 15 .*heatmap doesn't belong/])
   assert.ok(warn.some((w) => want.test(w)), `expected ${want} in:\n${warn.join("\n")}`);
 assert.match(html, /100%/, "relative barChart draws a 0-100% axis");
+
+// the shipped examples follow their own type's rules exactly
+const dir = new URL("../assets/examples/", import.meta.url);
+for (const f of readdirSync(dir)) {
+  const spec = JSON.parse(readFileSync(new URL(f, dir), "utf8"));
+  assert.equal(spec.mockup.type, f.replace(".mockup.json", ""), f);
+  assert.deepEqual([...validate(spec), ...lint(spec)], [], f);
+}
 
 const ms = formatter({ unitsOverrides: [{ identifier: "x", unitCategory: "time", baseUnit: "millisecond" }] }, "x");
 assert.equal(ms(2860), "2.86 s");

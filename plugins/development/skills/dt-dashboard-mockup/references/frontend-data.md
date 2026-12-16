@@ -16,8 +16,10 @@ Dimensions: `frontend.name`, `page.name`, `view.name`, `browser.name`, `os.name`
 - **Pages:** `page.name`, `page.url.path`, `view.name`, `navigation.type`.
 - **Vitals:** `web_vitals.largest_contentful_paint`, `interaction_to_next_paint`, `first_contentful_paint`, `time_to_first_byte` and `cumulative_layout_shift`. The CLS metric is stored ×10,000.
   - Good / poor thresholds: LCP 2.5 / 4 s, INP 200 / 500 ms, CLS 0.1 / 0.25, TTFB 800 / 1,800 ms, FCP 1.8 / 3 s.
+- **TTFB parts** (page summaries, experimental, ms): `ttfb.waiting_duration` (redirects, service worker), `ttfb.dns_duration`, `ttfb.request_duration` (network plus server). No connect part; TTFB minus the three is connection setup.
 - **Errors:** `error.type`, `error.id`, `exception.message`, `exception.type` and `exception.file.full`. Failed requests carry `characteristics.has_failed_request` and no `error.type`.
 - **Requests:** `duration`, `http.response.status_code`, `http.request.method`, `url.domain`, `url.path`, `performance.initiator_type`.
+- **Users:** `dt.rum.instance.id` is one browser or app install across sessions; count it distinct for "users affected". `user.identifier` is the app-set user tag, often empty.
 - **Sessions:** `dt.rum.session.id`, `duration`, `characteristics.is_bounce`, `end_reason`, and the counts `navigation_count`, `user_action_count`, `request_count` and `error.count`.
 
 ## Mobile

@@ -1,0 +1,337 @@
+{
+  "name": "Product detail page",
+  "mockup": {
+    "type": "page-level",
+    "description": "For the product detail page team: why is /product/[sku] slow, which loading phase dominates, and did last week's release change it?",
+    "theme": "dark"
+  },
+  "content": {
+    "version": 21,
+    "settings": {"defaultTimeframe": {"enabled": true, "value": {"from": "now()-7d", "to": "now()"}}},
+    "variables": [
+      {"key": "Frontend", "type": "csv", "input": "northwind-web,northwind-mobile-web", "multiple": false, "defaultValue": "northwind-web", "visible": true, "editable": true, "version": 2},
+      {"key": "Page", "type": "csv", "input": "/product/[sku],/category/[slug],/cart,/checkout", "multiple": false, "defaultValue": "/product/[sku]", "visible": true, "editable": true, "version": 2},
+      {"key": "DeviceType", "type": "csv", "input": "all,desktop,mobile,tablet", "multiple": false, "defaultValue": "all", "visible": true, "editable": true, "version": 2}
+    ],
+    "tiles": {
+      "1": {
+        "type": "data", "title": "Page views", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "views", "showLabel": false, "trend": {"isVisible": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "unitsOverrides": [{"identifier": "views", "unitCategory": "unspecified", "baseUnit": "count", "displayUnit": null, "decimals": 0, "suffix": "", "delimiter": true}]
+        },
+        "mock": {
+          "data": "Sample size: count of user.events where characteristics.has_page_summary, frontend.name == $Frontend and page.name == $Page, plus a 6h count array for the trend",
+          "records": [{"views": 186420, "interval": "6h", "trend": {"gen": {"base": 6600, "noise": 0.15, "trend": 0.05}}}]
+        }
+      },
+      "2": {
+        "type": "data", "title": "p75 LCP", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "lcp", "showLabel": false, "trend": {"isVisible": true, "isInverseTrend": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "thresholds": [{"id": 0, "field": "lcp", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+            {"id": 1, "comparator": "≥", "value": 2500, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 2, "comparator": "≥", "value": 4000, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint over page summaries for $Page (ns converted to ms), plus a 6h p75 array",
+          "notes": "Good < 2.5 s, poor ≥ 4 s",
+          "records": [{"lcp": 3120, "interval": "6h", "trend": {"gen": {"base": 2800, "noise": 0.05, "trend": 0.15}}}]
+        }
+      },
+      "3": {
+        "type": "data", "title": "p75 INP", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "inp", "showLabel": false, "trend": {"isVisible": true, "isInverseTrend": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "thresholds": [{"id": 0, "field": "inp", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+            {"id": 1, "comparator": "≥", "value": 200, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 2, "comparator": "≥", "value": 500, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [{"identifier": "inp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.interaction_to_next_paint over page summaries for $Page (ns converted to ms), plus a 6h p75 array",
+          "notes": "Good < 200 ms, poor ≥ 500 ms",
+          "records": [{"inp": 240, "interval": "6h", "trend": {"gen": {"base": 232, "noise": 0.06, "trend": 0.04}}}]
+        }
+      },
+      "4": {
+        "type": "data", "title": "p75 CLS", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "cls", "showLabel": false, "trend": {"isVisible": true, "isInverseTrend": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "thresholds": [{"id": 0, "field": "cls", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+            {"id": 1, "comparator": "≥", "value": 0.1, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 2, "comparator": "≥", "value": 0.25, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [{"identifier": "cls", "unitCategory": "unspecified", "baseUnit": "none", "displayUnit": null, "decimals": 2, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.cumulative_layout_shift over page summaries for $Page, divided by 10,000 (stored ×10,000), plus a 6h p75 array",
+          "notes": "Unitless. Good < 0.1, poor ≥ 0.25",
+          "records": [{"cls": 0.14, "interval": "6h", "trend": {"gen": {"base": 0.08, "noise": 0.05, "trend": 0.7, "decimals": 3}}}]
+        }
+      },
+      "5": {
+        "type": "data", "title": "p75 TTFB", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "ttfb", "showLabel": false, "trend": {"isVisible": true, "isInverseTrend": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "thresholds": [{"id": 0, "field": "ttfb", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+            {"id": 1, "comparator": "≥", "value": 800, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 2, "comparator": "≥", "value": 1800, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [{"identifier": "ttfb", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.time_to_first_byte over page summaries for $Page (ns converted to ms), plus a 6h p75 array",
+          "notes": "Good < 800 ms, poor ≥ 1.8 s",
+          "records": [{"ttfb": 690, "interval": "6h", "trend": {"gen": {"base": 680, "noise": 0.06}}}]
+        }
+      },
+      "6": {
+        "type": "data", "title": "Views with an error", "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField": "error_rate", "showLabel": false, "trend": {"isVisible": true, "isInverseTrend": true}, "sparklineSettings": {"isVisible": false, "record": "trend"}},
+          "thresholds": [{"id": 0, "field": "error_rate", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+            {"id": 1, "comparator": "≥", "value": 1, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 2, "comparator": "≥", "value": 3, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [{"identifier": "error_rate", "unitCategory": "percentage", "baseUnit": "percent", "displayUnit": null, "decimals": 1, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "Error events (characteristics.has_error) on $Page divided by its page views, %, plus a 6h array",
+          "notes": "Warning ≥ 1%, critical ≥ 3%",
+          "records": [{"error_rate": 1.6, "interval": "6h", "trend": {"gen": {"base": 1.3, "noise": 0.12, "trend": 0.3, "decimals": 2}}}]
+        }
+      },
+      "7": {
+        "type": "data", "title": "LCP p50 / p75 / p90", "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "curve": "smooth", "pointsDisplay": "never", "legend": {"position": "bottom"}, "leftYAxisSettings": {"min": {"mode": "custom", "value": 0}, "max": {"mode": "custom", "value": 6000}},
+            "thresholdRules": [{"mode": "range", "min": 0, "max": 2500, "label": "", "position": "left", "colorMode": "single-color", "strokeOnly": false, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}}]
+          },
+          "unitsOverrides": [{"identifier": "LCP", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "makeTimeseries percentile(web_vitals.largest_contentful_paint, 50/75/90) over page summaries for $Page, 2h buckets, ns converted to ms",
+          "notes": "Shaded band is the LCP 'good' range. Annotate releases here",
+          "records": [
+            {"interval": "2h", "percentile": "p50", "LCP": {"gen": {"base": 1900, "noise": 0.05, "trend": 0.12}}},
+            {"interval": "2h", "percentile": "p75", "LCP": {"gen": {"base": 2800, "noise": 0.05, "trend": 0.15}}},
+            {"interval": "2h", "percentile": "p90", "LCP": {"gen": {"base": 4300, "noise": 0.07, "trend": 0.18}}}
+          ]
+        }
+      },
+      "8": {
+        "type": "data", "title": "This page vs site, p75", "visualization": "table",
+        "visualizationSettings": {
+          "table": {"rowDensity": "condensed", "colorThresholdTarget": "value"},
+          "thresholds": [
+            {"id": 0, "field": "LCP", "title": "", "isEnabled": true, "rules": [
+              {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+              {"id": 1, "comparator": "≥", "value": 2500, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+              {"id": 2, "comparator": "≥", "value": 4000, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]},
+            {"id": 1, "field": "INP", "title": "", "isEnabled": true, "rules": [
+              {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+              {"id": 1, "comparator": "≥", "value": 200, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+              {"id": 2, "comparator": "≥", "value": 500, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]},
+            {"id": 2, "field": "CLS", "title": "", "isEnabled": true, "rules": [
+              {"id": 0, "comparator": "≥", "value": 0, "label": "", "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+              {"id": 1, "comparator": "≥", "value": 0.1, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+              {"id": 2, "comparator": "≥", "value": 0.25, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}
+          ],
+          "unitsOverrides": [
+            {"identifier": "LCP", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false},
+            {"identifier": "INP", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false},
+            {"identifier": "CLS", "unitCategory": "unspecified", "baseUnit": "none", "displayUnit": null, "decimals": 2, "suffix": "", "delimiter": false},
+            {"identifier": "TTFB", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}
+          ]
+        },
+        "mock": {
+          "data": "p75 of each web_vitals.* over page summaries: $Page this week, $Page the 7 days before, and all pages of $Frontend; one record per scope",
+          "notes": "Prior-week rows show whether last week's release moved this page while the site stayed flat",
+          "records": [
+            {"Scope": "This page", "LCP": 3120, "INP": 240, "CLS": 0.14, "TTFB": 690},
+            {"Scope": "This page, prior 7d", "LCP": 2780, "INP": 228, "CLS": 0.06, "TTFB": 675},
+            {"Scope": "Site, all pages", "LCP": 2410, "INP": 182, "CLS": 0.05, "TTFB": 620},
+            {"Scope": "Site, prior 7d", "LCP": 2390, "INP": 180, "CLS": 0.05, "TTFB": 615}
+          ]
+        }
+      },
+      "9": {"type": "markdown", "content": "### Server and requests"},
+      "10": {
+        "type": "data", "title": "p75 TTFB parts (RUM)", "visualization": "barChart",
+        "visualizationSettings": {
+          "chartSettings": {"legend": {"position": "bottom"}, "colorPalette": "blue-steel"},
+          "unitsOverrides": [{"identifier": "duration", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "Page summaries for $Page: p75 of ttfb.waiting_duration, ttfb.dns_duration, ttfb.request_duration, and connection setup (web_vitals.time_to_first_byte minus those), 6h buckets",
+          "notes": "ttfb.* parts are experimental fields. Request includes network and server time; there is no separate server-time part",
+          "records": [
+            {"interval": "6h", "phase": "Waiting", "duration": {"gen": {"base": 35, "noise": 0.2}}},
+            {"interval": "6h", "phase": "DNS", "duration": {"gen": {"base": 18, "noise": 0.2}}},
+            {"interval": "6h", "phase": "Connection", "duration": {"gen": {"base": 64, "noise": 0.15}}},
+            {"interval": "6h", "phase": "Request", "duration": {"gen": {"base": 480, "noise": 0.12, "trend": 0.1}}}
+          ]
+        }
+      },
+      "11": {
+        "type": "data", "title": "Top requests from this page", "visualization": "table",
+        "visualizationSettings": {
+          "table": {"rowDensity": "condensed", "colorThresholdTarget": "value", "sortBy": [{"columnId": "[\"p75\"]", "direction": "descending"}]},
+          "thresholds": [{"id": 0, "field": "Failed", "title": "", "isEnabled": true, "rules": [
+            {"id": 0, "comparator": "≥", "value": 1, "label": "", "color": {"Default": "var(--dt-colors-charts-status-warning-default, #eca440)"}},
+            {"id": 1, "comparator": "≥", "value": 2, "label": "", "color": {"Default": "var(--dt-colors-charts-status-critical-default, #c4233b)"}}]}],
+          "unitsOverrides": [
+            {"identifier": "p75", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false},
+            {"identifier": "Failed", "unitCategory": "percentage", "baseUnit": "percent", "displayUnit": null, "decimals": 1, "suffix": "", "delimiter": false}
+          ]
+        },
+        "mock": {
+          "data": "user.events where characteristics.has_request on $Page, by url.domain + url.path and performance.initiator_type: count, p75 duration (ns to ms), failed share (characteristics.has_failed_request)",
+          "records": [
+            {"Request": "cdn.northwind.shop/img/products/{sku}/hero.webp", "Type": "img", "Requests": 186100, "p75": 1240, "Failed": 0.1},
+            {"Request": "widgets.reviewly.io/embed.js", "Type": "script", "Requests": 179300, "p75": 960, "Failed": 1.1},
+            {"Request": "api.northwind.shop/v2/recommendations", "Type": "fetch", "Requests": 171800, "p75": 880, "Failed": 0.9},
+            {"Request": "api.northwind.shop/v2/inventory/{sku}", "Type": "fetch", "Requests": 182400, "p75": 620, "Failed": 2.4},
+            {"Request": "cdn.northwind.shop/static/js/pdp.[hash].js", "Type": "script", "Requests": 184900, "p75": 530, "Failed": 0},
+            {"Request": "api.northwind.shop/v2/products/{sku}", "Type": "fetch", "Requests": 186300, "p75": 410, "Failed": 0.3}
+          ]
+        }
+      },
+      "12": {"type": "markdown", "content": "### Interactivity and stability"},
+      "13": {
+        "type": "data", "title": "p75 INP", "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "curve": "smooth", "pointsDisplay": "never", "legend": {"hidden": true},
+            "thresholdRules": [{"mode": "range", "min": 0, "max": 200, "label": "", "position": "left", "colorMode": "single-color", "strokeOnly": false, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}}]
+          },
+          "unitsOverrides": [{"identifier": "INP", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "timeseries p75 of dt.frontend.web.page.interaction_to_next_paint (ms) for $Page, 2h buckets",
+          "notes": "Shaded band is the INP 'good' range",
+          "records": [{"interval": "2h", "INP": {"gen": {"base": 228, "noise": 0.08, "trend": 0.05}}}]
+        }
+      },
+      "14": {
+        "type": "data", "title": "p75 CLS", "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "curve": "smooth", "pointsDisplay": "never", "legend": {"hidden": true},
+            "thresholdRules": [{"mode": "range", "min": 0, "max": 0.1, "label": "", "position": "left", "colorMode": "single-color", "strokeOnly": false, "color": {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}}]
+          },
+          "unitsOverrides": [{"identifier": "CLS", "unitCategory": "unspecified", "baseUnit": "none", "displayUnit": null, "decimals": 2, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "timeseries p75 of dt.frontend.web.page.cumulative_layout_shift for $Page, 2h buckets",
+          "notes": "Unitless. Shaded band is the CLS 'good' range. The step up matches last week's release",
+          "records": [{"interval": "2h", "CLS": {"gen": {"base": 0.07, "noise": 0.06, "trend": 0.9, "decimals": 3}}}]
+        }
+      },
+      "15": {"type": "markdown", "content": "### Segments"},
+      "16": {
+        "type": "data", "title": "p75 LCP by browser", "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings": {"layout": "horizontal", "isValueLabelVisible": true}},
+          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by browser.name over page summaries for $Page, top 5 by views",
+          "records": [
+            {"browser": "Samsung Internet", "lcp": 3980},
+            {"browser": "Chrome Mobile", "lcp": 3460},
+            {"browser": "Safari Mobile", "lcp": 3210},
+            {"browser": "Chrome", "lcp": 2690},
+            {"browser": "Edge", "lcp": 2520}
+          ]
+        }
+      },
+      "17": {
+        "type": "data", "title": "p75 LCP by device type", "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings": {"layout": "horizontal", "isValueLabelVisible": true}},
+          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by device.type over page summaries for $Page",
+          "notes": "Ignores $DeviceType so the split stays visible",
+          "records": [
+            {"device": "mobile", "lcp": 3420},
+            {"device": "tablet", "lcp": 2980},
+            {"device": "desktop", "lcp": 2610}
+          ]
+        }
+      },
+      "18": {
+        "type": "data", "title": "p75 LCP by country", "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings": {"layout": "horizontal", "isValueLabelVisible": true}},
+          "unitsOverrides": [{"identifier": "lcp", "unitCategory": "time", "baseUnit": "millisecond", "displayUnit": null, "decimals": null, "suffix": "", "delimiter": false}]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by geo.country.iso_code over page summaries for $Page, top 5 by views",
+          "records": [
+            {"country": "AU", "lcp": 3870},
+            {"country": "MX", "lcp": 3640},
+            {"country": "GB", "lcp": 3050},
+            {"country": "CA", "lcp": 2930},
+            {"country": "US", "lcp": 2840}
+          ]
+        }
+      },
+      "19": {"type": "markdown", "content": "### Errors on this page"},
+      "20": {
+        "type": "data", "title": "Exceptions on this page", "visualization": "table",
+        "visualizationSettings": {
+          "table": {
+            "rowDensity": "condensed", "enableSparklines": true,
+            "sortBy": [{"columnId": "[\"Sessions\"]", "direction": "descending"}],
+            "hiddenColumns": [["timeframe"], ["interval"]]
+          },
+          "unitsOverrides": [
+            {"identifier": "Sessions", "unitCategory": "unspecified", "baseUnit": "count", "displayUnit": null, "decimals": 0, "suffix": "", "delimiter": true},
+            {"identifier": "Occurrences", "unitCategory": "unspecified", "baseUnit": "count", "displayUnit": null, "decimals": 0, "suffix": "", "delimiter": true}
+          ]
+        },
+        "mock": {
+          "data": "user.events where characteristics.has_error and error.type is an exception on $Page, by exception.message and exception.file.full: distinct dt.rum.session.id, count, and a 6h count array",
+          "notes": "Ranked by sessions affected, not occurrences",
+          "records": [
+            {"Message": "TypeError: Cannot read properties of null (reading 'variantId')", "File": "pdp.[hash].js", "Sessions": 2140, "Occurrences": 6820, "interval": "6h", "Trend": {"gen": {"base": 240, "noise": 0.2, "trend": 0.6}}},
+            {"Message": "ChunkLoadError: Loading chunk size-guide failed", "File": "runtime.[hash].js", "Sessions": 980, "Occurrences": 1240, "interval": "6h", "Trend": {"gen": {"base": 44, "noise": 0.3}}},
+            {"Message": "Error: Inventory request failed (503)", "File": "pdp.[hash].js", "Sessions": 860, "Occurrences": 3110, "interval": "6h", "Trend": {"gen": {"base": 110, "noise": 0.4, "spike": {"at": 0.6, "x": 4}}}},
+            {"Message": "ResizeObserver loop completed with undelivered notifications", "File": "gallery.[hash].js", "Sessions": 610, "Occurrences": 9400, "interval": "6h", "Trend": {"gen": {"base": 335, "noise": 0.15}}},
+            {"Message": "ReferenceError: reviewlyWidget is not defined", "File": "widgets.reviewly.io/embed.js", "Sessions": 420, "Occurrences": 470, "interval": "6h", "Trend": {"gen": {"base": 17, "noise": 0.3}}}
+          ]
+        }
+      }
+    },
+    "layouts": {
+      "1": {"x": 0, "y": 0, "w": 4, "h": 3},
+      "2": {"x": 4, "y": 0, "w": 4, "h": 3},
+      "3": {"x": 8, "y": 0, "w": 4, "h": 3},
+      "4": {"x": 12, "y": 0, "w": 4, "h": 3},
+      "5": {"x": 16, "y": 0, "w": 4, "h": 3},
+      "6": {"x": 20, "y": 0, "w": 4, "h": 3},
+      "7": {"x": 0, "y": 3, "w": 16, "h": 6},
+      "8": {"x": 16, "y": 3, "w": 8, "h": 6},
+      "9": {"x": 0, "y": 9, "w": 24, "h": 1},
+      "10": {"x": 0, "y": 10, "w": 12, "h": 6},
+      "11": {"x": 12, "y": 10, "w": 12, "h": 6},
+      "12": {"x": 0, "y": 16, "w": 24, "h": 1},
+      "13": {"x": 0, "y": 17, "w": 12, "h": 5},
+      "14": {"x": 12, "y": 17, "w": 12, "h": 5},
+      "15": {"x": 0, "y": 22, "w": 24, "h": 1},
+      "16": {"x": 0, "y": 23, "w": 8, "h": 6},
+      "17": {"x": 8, "y": 23, "w": 8, "h": 6},
+      "18": {"x": 16, "y": 23, "w": 8, "h": 6},
+      "19": {"x": 0, "y": 29, "w": 24, "h": 1},
+      "20": {"x": 0, "y": 30, "w": 24, "h": 6}
+    }
+  }
+}

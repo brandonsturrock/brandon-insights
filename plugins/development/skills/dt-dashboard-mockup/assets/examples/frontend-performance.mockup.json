@@ -1,0 +1,479 @@
+{
+  "name": "Storefront Core Web Vitals",
+  "mockup": {
+    "type": "frontend-performance",
+    "description": "For the web performance team and frontend leads: are we passing Core Web Vitals on each device, which vital fails, and where?",
+    "theme": "dark"
+  },
+  "content": {
+    "version": 21,
+    "settings": {"defaultTimeframe":{"enabled":true,"value":{"from":"now()-7d","to":"now()"}}},
+    "variables": [
+      {
+        "key": "Frontend",
+        "type": "csv",
+        "input": "harbor-storefront,harbor-checkout",
+        "multiple": false,
+        "defaultValue": "harbor-storefront",
+        "visible": true,
+        "editable": true,
+        "version": 2
+      },
+      {
+        "key": "Device",
+        "type": "csv",
+        "input": "mobile,desktop,tablet",
+        "multiple": false,
+        "defaultValue": "mobile",
+        "visible": true,
+        "editable": true,
+        "version": 2
+      }
+    ],
+    "tiles": {
+      "1": {
+        "type": "data",
+        "title": "p75 LCP",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "lcp",
+            "label": "Largest Contentful Paint",
+            "trend": {"isVisible":true,"isInverseTrend":true},
+            "sparklineSettings": {"isVisible":false}
+          },
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "lcp",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":2500,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":4000,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint of user.events page summaries, frontend.name $Frontend, device.type $Device, + 3h p75 array; ns to ms",
+          "notes": "Good < 2.5 s, poor ≥ 4 s",
+          "records": [{"lcp":2910,"interval":"3h","trend":{"gen":{"base":2750,"noise":0.05,"trend":0.1}}}]
+        }
+      },
+      "2": {
+        "type": "data",
+        "title": "p75 INP",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "inp",
+            "label": "Interaction to Next Paint",
+            "trend": {"isVisible":true,"isInverseTrend":true},
+            "sparklineSettings": {"isVisible":false}
+          },
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "inp",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":200,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":500,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {"identifier":"inp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":0,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.interaction_to_next_paint over page summaries for $Frontend and $Device, plus a 3h p75 array; ns converted to ms",
+          "notes": "Good < 200 ms, poor ≥ 500 ms",
+          "records": [{"inp":236,"interval":"3h","trend":{"gen":{"base":240,"noise":0.06,"trend":-0.04}}}]
+        }
+      },
+      "3": {
+        "type": "data",
+        "title": "p75 CLS",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "cls",
+            "label": "Cumulative Layout Shift",
+            "trend": {"isVisible":true,"isInverseTrend":true},
+            "sparklineSettings": {"isVisible":false}
+          },
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "cls",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":0.1,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":0.25,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {"identifier":"cls","unitCategory":"unspecified","baseUnit":"none","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.cumulative_layout_shift / 10000 (stored ×10,000) of page summaries, $Frontend, $Device, + 3h p75 array",
+          "notes": "Good < 0.1, poor ≥ 0.25",
+          "records": [{"cls":0.07,"interval":"3h","trend":{"gen":{"base":0.07,"noise":0.08,"decimals":3}}}]
+        }
+      },
+      "4": {
+        "type": "data",
+        "title": "p75 TTFB",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {
+            "recordField": "ttfb",
+            "label": "Time to First Byte",
+            "trend": {"isVisible":true,"isInverseTrend":true},
+            "sparklineSettings": {"isVisible":false}
+          },
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "ttfb",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":800,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":1800,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {"identifier":"ttfb","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":0,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.time_to_first_byte over page summaries for $Frontend and $Device, plus a 3h p75 array; ns converted to ms",
+          "notes": "Good < 800 ms, poor ≥ 1,800 ms",
+          "records": [{"ttfb":940,"interval":"3h","trend":{"gen":{"base":900,"noise":0.07,"trend":0.08}}}]
+        }
+      },
+      "5": {
+        "type": "data",
+        "title": "Page views",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField":"page_views","label":"Sample size","trend":{"isVisible":true},"sparklineSettings":{"isVisible":false}}
+        },
+        "mock": {
+          "data": "Count of page summaries for $Frontend and $Device (the sample size behind every p75), plus a 3h count array",
+          "records": [{"page_views":1864200,"interval":"3h","trend":{"gen":{"base":33000,"noise":0.15,"trend":0.05}}}]
+        }
+      },
+      "6": {"type":"markdown","content":"### Trends"},
+      "7": {
+        "type": "data",
+        "title": "p75 LCP",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "curve": "smooth",
+            "pointsDisplay": "never",
+            "legend": {"hidden":true},
+            "leftYAxisSettings": {"min":{"mode":"custom","value":0}},
+            "thresholdRules": [
+              {
+                "mode": "range",
+                "min": 0,
+                "max": 2500,
+                "label": "",
+                "position": "left",
+                "colorMode": "single-color",
+                "strokeOnly": false,
+                "color": {"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}
+              },
+              {
+                "mode": "range",
+                "min": 2500,
+                "max": 4000,
+                "label": "",
+                "position": "left",
+                "colorMode": "single-color",
+                "strokeOnly": false,
+                "color": {"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}
+              }
+            ]
+          },
+          "unitsOverrides": [
+            {"identifier":"p75 LCP","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "timeseries p75 of dt.frontend.web.page.largest_contentful_paint (ms) for $Frontend and $Device, 3h buckets",
+          "notes": "Bands: good (green) and needs improvement (amber); above the amber band is poor",
+          "records": [{"interval":"3h","p75 LCP":{"gen":{"base":2750,"noise":0.05,"trend":0.1}}}]
+        }
+      },
+      "8": {
+        "type": "data",
+        "title": "p75 INP",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "curve": "smooth",
+            "pointsDisplay": "never",
+            "legend": {"hidden":true},
+            "leftYAxisSettings": {"min":{"mode":"custom","value":0}},
+            "thresholdRules": [
+              {
+                "mode": "range",
+                "min": 0,
+                "max": 200,
+                "label": "",
+                "position": "left",
+                "colorMode": "single-color",
+                "strokeOnly": false,
+                "color": {"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}
+              },
+              {
+                "mode": "range",
+                "min": 200,
+                "max": 500,
+                "label": "",
+                "position": "left",
+                "colorMode": "single-color",
+                "strokeOnly": false,
+                "color": {"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}
+              }
+            ]
+          },
+          "unitsOverrides": [
+            {"identifier":"p75 INP","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":0,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "timeseries p75 of dt.frontend.web.page.interaction_to_next_paint (ms) for $Frontend and $Device, 3h buckets",
+          "notes": "Bands: good (green) and needs improvement (amber); above the amber band is poor",
+          "records": [{"interval":"3h","p75 INP":{"gen":{"base":240,"noise":0.06,"trend":-0.04}}}]
+        }
+      },
+      "9": {"type":"markdown","content":"### Distribution"},
+      "10": {
+        "type": "data",
+        "title": "LCP rating share",
+        "visualization": "barChart",
+        "visualizationSettings": {
+          "chartSettings": {
+            "valueRepresentation": "relative",
+            "legend": {"position":"bottom"},
+            "seriesOverrides": [
+              {"seriesId":["Good"],"override":{"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}}},
+              {"seriesId":["Needs improvement"],"override":{"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}}},
+              {"seriesId":["Poor"],"override":{"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}}
+            ]
+          }
+        },
+        "mock": {
+          "data": "Daily page summaries for $Frontend and $Device by LCP rating: good < 2.5 s, needs improvement < 4 s, else poor",
+          "notes": "100% stacked: the CWV pass rate is the green share",
+          "records": [
+            {"interval":"1d","rating":"Good","page_views":{"gen":{"base":178000,"noise":0.04,"trend":-0.04}}},
+            {"interval":"1d","rating":"Needs improvement","page_views":{"gen":{"base":61000,"noise":0.05,"trend":0.08}}},
+            {"interval":"1d","rating":"Poor","page_views":{"gen":{"base":27000,"noise":0.06,"trend":0.25}}}
+          ]
+        }
+      },
+      "11": {
+        "type": "data",
+        "title": "LCP distribution",
+        "visualization": "histogram",
+        "visualizationSettings": {
+          "histogram": {"legend":{"hidden":true}},
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "Page summaries, $Frontend, $Device: summarize count(), by:{range(web_vitals.largest_contentful_paint, 500ms)}, to 8 s",
+          "records": [
+            {"lcp":{"start":0,"end":500},"page_views":22000},
+            {"lcp":{"start":500,"end":1000},"page_views":118000},
+            {"lcp":{"start":1000,"end":1500},"page_views":248000},
+            {"lcp":{"start":1500,"end":2000},"page_views":322000},
+            {"lcp":{"start":2000,"end":2500},"page_views":296000},
+            {"lcp":{"start":2500,"end":3000},"page_views":148000},
+            {"lcp":{"start":3000,"end":3500},"page_views":104000},
+            {"lcp":{"start":3500,"end":4000},"page_views":74000},
+            {"lcp":{"start":4000,"end":4500},"page_views":52000},
+            {"lcp":{"start":4500,"end":5000},"page_views":36000},
+            {"lcp":{"start":5000,"end":5500},"page_views":25000},
+            {"lcp":{"start":5500,"end":6000},"page_views":17000},
+            {"lcp":{"start":6000,"end":6500},"page_views":12000},
+            {"lcp":{"start":6500,"end":7000},"page_views":8000},
+            {"lcp":{"start":7000,"end":7500},"page_views":6000},
+            {"lcp":{"start":7500,"end":8000},"page_views":4000}
+          ]
+        }
+      },
+      "12": {"type":"markdown","content":"### Segments"},
+      "13": {
+        "type": "data",
+        "title": "p75 LCP by browser",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by browser.name of page summaries, $Frontend, $Device, top 6 by views",
+          "records": [
+            {"browser":"Facebook in-app","lcp":4180},
+            {"browser":"Android WebView","lcp":3610},
+            {"browser":"Samsung Internet","lcp":3420},
+            {"browser":"Firefox Mobile","lcp":3050},
+            {"browser":"Chrome Mobile","lcp":2810},
+            {"browser":"Mobile Safari","lcp":2590}
+          ]
+        }
+      },
+      "14": {
+        "type": "data",
+        "title": "p75 LCP by country",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by geo.country.iso_code of page summaries, $Frontend, $Device, top 6 by views",
+          "records": [
+            {"country":"MX","lcp":3920},
+            {"country":"BR","lcp":3710},
+            {"country":"AU","lcp":3180},
+            {"country":"US","lcp":2840},
+            {"country":"GB","lcp":2760},
+            {"country":"CA","lcp":2690}
+          ]
+        }
+      },
+      "15": {
+        "type": "data",
+        "title": "p75 LCP by page",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "p75 web_vitals.largest_contentful_paint by page.name of page summaries, $Frontend, $Device, top 6 by views",
+          "records": [
+            {"page":"/search","lcp":3870},
+            {"page":"/product/[id]","lcp":3460},
+            {"page":"/category/[slug]","lcp":3120},
+            {"page":"/","lcp":2780},
+            {"page":"/cart","lcp":2310},
+            {"page":"/checkout","lcp":2050}
+          ]
+        }
+      },
+      "16": {"type":"markdown","content":"### Worst pages"},
+      "17": {
+        "type": "data",
+        "title": "Pages by p75 LCP",
+        "visualization": "table",
+        "visualizationSettings": {
+          "table": {"rowDensity":"condensed","colorThresholdTarget":"value","sortBy":[{"columnId":"[\"lcp\"]","direction":"descending"}]},
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "lcp",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":2500,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":4000,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            },
+            {
+              "id": 1,
+              "field": "inp",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":200,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":500,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            },
+            {
+              "id": 2,
+              "field": "cls",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"comparator":"≥","value":0,"label":"","color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"}},
+                {"id":1,"comparator":"≥","value":0.1,"label":"","color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"}},
+                {"id":2,"comparator":"≥","value":0.25,"label":"","color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"}}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {"identifier":"lcp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":2,"suffix":"","delimiter":false},
+            {"identifier":"inp","unitCategory":"time","baseUnit":"millisecond","displayUnit":null,"decimals":0,"suffix":"","delimiter":false},
+            {"identifier":"cls","unitCategory":"unspecified","baseUnit":"none","displayUnit":null,"decimals":2,"suffix":"","delimiter":false}
+          ]
+        },
+        "mock": {
+          "data": "Page summaries, $Frontend, $Device, by page.name: count() as views; p75 LCP, INP (ms) and CLS / 10000 from web_vitals.*",
+          "notes": "Cells coloured by the CWV thresholds; filter out pages under ~1,000 views so a p75 means something",
+          "records": [
+            {"page":"/search","views":214300,"lcp":3870,"inp":310,"cls":0.05},
+            {"page":"/product/[id]","views":642800,"lcp":3460,"inp":260,"cls":0.18},
+            {"page":"/category/[slug]","views":388100,"lcp":3120,"inp":220,"cls":0.12},
+            {"page":"/store-locator","views":21400,"lcp":3080,"inp":180,"cls":0.31},
+            {"page":"/","views":297500,"lcp":2780,"inp":190,"cls":0.04},
+            {"page":"/account/orders","views":31200,"lcp":2620,"inp":340,"cls":0.03},
+            {"page":"/cart","views":118900,"lcp":2310,"inp":280,"cls":0.02},
+            {"page":"/checkout","views":74600,"lcp":2050,"inp":410,"cls":0.06},
+            {"page":"/deals","views":96300,"lcp":2940,"inp":210,"cls":0.09}
+          ]
+        }
+      }
+    },
+    "layouts": {
+      "1": {"x":0,"y":0,"w":5,"h":3},
+      "2": {"x":5,"y":0,"w":5,"h":3},
+      "3": {"x":10,"y":0,"w":5,"h":3},
+      "4": {"x":15,"y":0,"w":5,"h":3},
+      "5": {"x":20,"y":0,"w":4,"h":3},
+      "6": {"x":0,"y":3,"w":24,"h":1},
+      "7": {"x":0,"y":4,"w":12,"h":6},
+      "8": {"x":12,"y":4,"w":12,"h":6},
+      "9": {"x":0,"y":10,"w":24,"h":1},
+      "10": {"x":0,"y":11,"w":12,"h":6},
+      "11": {"x":12,"y":11,"w":12,"h":6},
+      "12": {"x":0,"y":17,"w":24,"h":1},
+      "13": {"x":0,"y":18,"w":8,"h":6},
+      "14": {"x":8,"y":18,"w":8,"h":6},
+      "15": {"x":16,"y":18,"w":8,"h":6},
+      "16": {"x":0,"y":24,"w":24,"h":1},
+      "17": {"x":0,"y":25,"w":24,"h":7}
+    }
+  }
+}

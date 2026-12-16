@@ -319,10 +319,18 @@ function model(t, rows) {
 // ---------- drawing ----------
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const niceMax = (m) => { if (!(m > 0)) return 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= m); };
+// d3-style tick step (1, 2, 5 × 10^n for about `count` ticks), like the Strato axes
+const tickStep = (span, count) => { const s = span / count, p = 10 ** Math.floor(Math.log10(s)), e = s / p; return (e >= Math.sqrt(50) ? 10 : e >= Math.sqrt(10) ? 5 : e >= Math.SQRT2 ? 2 : 1) * p; };
+const clean = (v) => parseFloat(v.toPrecision(12));
+const niceMax = (m) => { if (!(m > 0)) return 1; const st = tickStep(m, 5); return clean(Math.ceil(m / st - 1e-9) * st); };
 const svg = (w, h, inner) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">${inner}</svg>`;
 const txt = (x, y, s, a = "start", cls = "ax") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${cls}">${esc(s)}</text>`;
-const yTicks = (min, max, ph) => { const n = ph < 120 ? 2 : 5; return Array.from({ length: n + 1 }, (_, i) => min + ((max - min) * i) / n); };
+const yTicks = (min, max, ph) => {
+  if (!(max > min)) return [min];
+  const st = tickStep(max - min, ph < 120 ? 2 : 5), out = [];
+  for (let v = Math.ceil(min / st - 1e-9) * st; v <= max + st * 1e-9; v += st) out.push(clean(v));
+  return out;
+};
 const legendHtml = (items, cls = "legend") => `<div class="${cls}">${items.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("")}</div>`;
 
 // Ticks at round local times, like the Strato time axis
@@ -552,7 +560,7 @@ function table(t, m, rows) {
     }).join("");
     return `<tr${rowBg ? ` style="background:${rowBg}"` : ""}>${tds}</tr>`;
   }).join("");
-  return `<table class="data"><thead><tr>${cols.map((c) => `<th style="padding:${pad}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+  return `<table class="data"><thead><tr>${cols.map((c) => `<th style="padding:${pad}${data.some((r) => typeof r[c] === "number") && data.every((r) => r[c] == null || typeof r[c] === "number") ? ";text-align:right" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function recordView(t, m, rows) {
