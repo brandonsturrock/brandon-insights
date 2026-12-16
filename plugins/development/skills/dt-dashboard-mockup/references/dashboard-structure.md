@@ -1,6 +1,6 @@
 # Dashboard structure
 
-What a Gen3 dashboard document holds above tile level. Source: 593 live dashboards on two tenants (Dec 2026), plus the Dynatrace docs.
+What a Gen3 dashboard document holds above tile level. Source: live dashboards on three tenants (Dec 2026; the counts behind `assets/options.json`), plus the Dynatrace docs.
 
 ## Document
 - Required: `version` (21), `variables`, `tiles`, `layouts`. Ids in `tiles` and `layouts` must match.

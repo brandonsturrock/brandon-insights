@@ -1,27 +1,27 @@
 # Visualizations
 
-The only valid `visualization` values, by how common they are on live dashboards. **Mockup** gives the spec fields that model each one. Live JSON nests settings as `visualizationSettings.chartSettings.*`, `.singleValue.*`, `.table.*`; copy that shape from an export.
+What each mockable visualization needs in `mock.records` (the shape its real query returns) and which `visualizationSettings` the mockup draws. Any other option in `assets/options.json` passes validation but isn't drawn. Look one up with `node scripts/list-options.mjs <viz> [prefix]`.
 
-| viz | Use | Options that change the look | Mockup |
-|---|---|---|---|
-| `singleValue` | very common | `colorThresholdTarget`: `background` fills the whole tile (about 40% of single values) or `value` colours the number. `trend` (absolute or relative), sparkline, `labelMode`, `prefixIcon`. One record; a trend or sparkline needs a time series | `colorTarget`, `delta`, `sparkline`, `caption`, `thresholds` |
-| `lineChart` | very common | `legend` hidden, right or bottom. `curve` linear or smooth. `pointsDisplay`, `gapPolicy`. A series can be a bar (`geometry`). y label, min/max; a right axis exists, so avoid it. `thresholdRules` draw lines or ranges | `legend`, `curve`, `series[].geometry`, `thresholds`, `yLabel` |
-| `table` | very common | `rowDensity`, sparklines, background colouring, markdown or log-content columns, column order, width, pinning, sort | `columns`, `rows`; cells `ok`, `warn`, `crit` |
-| `categoricalBarChart` | common | `layout` horizontal or vertical, `groupMode` stacked or grouped, axis labels, value labels. Legend usually hidden | `bars`, `layout` |
-| `barChart` | common | Time buckets stacked by series; legend; series overrides | as lineChart |
-| `areaChart` | common | As lineChart. Areas are not stacked | as lineChart |
-| `donutChart` / `pieChart` | common | `valueType`, grouping into "Other", `showTotalValue` (donut), labels | `slices`, `valueType`, `center`, `legend` |
-| `honeycomb` | moderate | `shape` hexagon or square, `labels.showLabels`, legend, palette or colour rules, min/max | `cells` or `count`/`warn`/`crit`, `shape`, `labels` |
-| `davis` | moderate | A Davis forecast or anomaly result | placeholder |
-| `gauge` / `meterBar` | uncommon | Bounds (a custom value or `maxDataField`), label, icon, colour per range | `value`, `max`, `thresholds` |
-| `choropleth` | uncommon | `countryCode` or a region dimension, palette, map view | placeholder |
-| `histogram` | uncommon | Bins from DQL `range(field, 1s)`; y label, palette | `buckets` |
-| `heatmap` | uncommon | `xAxis`, `yAxis`, `bucketValue`, `numericColorPalette` | `rows`, `cols` |
-| `recordView` / `raw` | rare | A single record, or raw JSON | as table |
-| `bubbleMap` / `dotMap` / `connectionMap` | rare | lat/long, radius range, pin, shape or emoji, line style | placeholder |
-| `scatterplot` | rare | x/y labels and min/max | `points`, `xLabel` |
-| `treemap` | rare | `nodes`, legend | `items` |
-| `bandChart` | unused | In the docs only | `series[].band` |
+`{"gen": {base, noise?, trend?, spike?: {at, x}, decimals?}}` in a record makes a numeric array with one value per `interval` of the timeframe: `trend: 0.2` is +20% across it, and a spike marks an incident.
 
-**Names:** `choropleth`, not `choroplethMap`. Use `recordView`, the live name (the docs call it `recordList`). `topList` is legacy, so don't use it.
+| viz | Records | Settings the mockup draws |
+|---|---|---|
+| `lineChart` `areaChart` `barChart` | One per series: `interval` ("30m"), a `gen` array per metric, string dimensions name the series | `chartSettings`: `legend.hidden`, `legend.position`, `curve`, `pointsDisplay`, `colorPalette`, `seriesOverrides[{seriesId: [name], override: {geometry, color}}]`, `leftYAxisSettings` (`label`, `isLabelVisible`, `min`/`max` `{mode, value}`), `thresholdRules[{mode: "range", min, max, color}]`. barChart stacks |
+| `singleValue` | One record: a scalar value field; an optional `gen` array (with `interval`) for the sparkline and trend | `singleValue`: `recordField`, `label`, `labelMode`, `showLabel`, `prefixIcon`, `alignment`, `colorThresholdTarget`, `trend.isVisible`/`isInverseTrend`/`isRelative`, `sparklineSettings.isVisible`/`record`/`variant`/`lineType`/`color`; `thresholds` |
+| `gauge` `meterBar` | One record, numeric value | `dataMapping.value`, `dataMapping.maxDataField`, `valueBoundaries.min`/`.max` `{mode: "custom", value}` (meterBar: max only), `label.label`/`showLabel`, `thresholds` |
+| `categoricalBarChart` | One per category: string category, numeric value(s) | `chartSettings.categoricalBarChartSettings`: `layout`, `groupMode`, `isCategoryLabelVisible`, `isValueLabelVisible`, `categoryAxis[]`, `valueAxis[]`; `chartSettings.colorPalette`, `categoryOverrides` |
+| `pieChart` `donutChart` | One per slice: string label, numeric value | `chartSettings.circleChartSettings`: `valueType`, `showTotalValue`, `totalValueLabel`, `hideLabels`, `groupingThresholdType`/`Value`/`groupingName` (folds slices into "Other"); `chartSettings.legend` |
+| `table` | Any. Every field is a column, `timeframe` and `interval` included | `table`: `rowDensity`, `hiddenColumns` (`[["field"]]`), `columnOrder`, `sortBy[{columnId: "[\"field\"]", direction}]`, `enableSparklines`, `columnTypeOverrides[{fields, value: "sparkline"\|"meterbar"\|"markdown"…}]`, `linewrapEnabled`, `colorThresholdTarget`; `thresholds`; `coloring.colorRules` with `metadata.applyTo` |
+| `recordView` `raw` | Any | none |
+| `honeycomb` | One per cell: name fields plus a numeric (or string status) value | `honeycomb`: `shape` (hexagon, square, circle), `labels.showLabels`, `dataMappings.value`, `displayedFields`, `colorMode`, `colorPalette`, `customColors`, `min`/`max`; `thresholds` |
+| `histogram` | One per bin: `{"start", "end"}` range field plus a count (`summarize count(), by:{range(x, w)}`) | none |
+| `heatmap` | One per cell: two string axis fields (never timestamps) plus a numeric value | `dataMapping.xAxis`, `yAxis`, `bucketValue` |
+| `scatterplot` | One per point: two numerics | `dataMapping.xAxis`, `yAxis` |
+| `treemap` | One per node: string plus numeric | `dataMapping.nodes` |
 
+**Not mockable:** `davis`, the maps (`choropleth`, `bubbleMap`, `dotMap`, `connectionMap`), `bandChart` (no live use) and `topList` (legacy).
+
+## Shared settings
+- **`unitsOverrides`** `[{identifier: field, unitCategory, baseUnit, displayUnit: null, decimals, suffix: "", delimiter: false}]` formats a field. Common pairs: `time`/`millisecond` (or `nanosecond`, `second`), `percentage`/`percent`, `data`/`byte`, `currency`/`usd`, `unspecified`/`count`. Without one a number shows compact (48.2k).
+- **`thresholds`** `[{id, field, title: "", isEnabled: true, rules: [{id, comparator: "≥", value, label: "", color: {"Default": "var(--dt-colors-charts-status-ideal-default, #2f6863)"}}]}]`. The last matching rule wins, so list rules in ascending order. Status tokens: `status-ideal`, `status-warning`, `status-critical`.
+- **Colours** are Strato tokens written `var(--dt-colors-charts-…-default, #fallback)`. Palettes: `categorical` and the themed `blue-steel`, `purple-rain`, `swamps`, `fireplace`, `aurora`, `neon`, `overdrive`, `tide`.

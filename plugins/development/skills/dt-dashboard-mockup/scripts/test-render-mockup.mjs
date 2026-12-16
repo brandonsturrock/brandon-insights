@@ -1,26 +1,37 @@
-// node test-render-mockup.mjs — renders the example and checks validation and layout.
+// node test-render-mockup.mjs — renders the example, exports it, and checks the allowlist guard.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { render, validate, layout, fmt } from "./render-mockup.mjs";
+import { render, validate, toDashboard, formatter } from "./render-mockup.mjs";
 
 const example = JSON.parse(readFileSync(new URL("../assets/example.mockup.json", import.meta.url), "utf8"));
 const html = render(structuredClone(example));
-for (const t of example.tiles) if (t.title) assert.ok(html.includes(t.title.replace(/&/g, "&amp;")), `missing tile ${t.title}`);
+for (const t of Object.values(example.content.tiles)) if (t.title) assert.ok(html.includes(t.title.replace(/&/g, "&amp;")), `missing tile ${t.title}`);
 assert.ok(!/NaN|="undefined|>undefined</.test(html), "NaN or undefined leaked into the page");
 
-// auto-layout packs left to right, wraps at 24 columns
-const tiles = [{ w: 12, h: 4 }, { w: 12, h: 4 }, { w: 24, h: 2 }];
-assert.deepEqual(layout(tiles), []);
-assert.deepEqual(tiles.map((t) => [t.x, t.y]), [[0, 0], [12, 0], [0, 4]]);
+// the export is the real document: no mock blocks, a data-literal query and query settings on every data tile
+const dash = toDashboard(structuredClone(example));
+assert.equal(dash.type, "dashboard");
+for (const t of Object.values(dash.content.tiles)) {
+  assert.ok(!("mock" in t));
+  if (t.type === "data") assert.match(t.query, /^\/\/ Mockup sample data\. Real query: .+\ndata record\(/, t.title);
+}
+assert.match(dash.content.tiles["6"].query, /timeframe=timeframe\(from:now\(\)-24h, to:now\(\)\), interval=30m, `LCP`=array\(/);
+assert.match(dash.content.tiles["13"].query, /summarize `loads`=sum\(__n\), by:\{`lcp`=range\(__v, 500\)\}/);
 
-// fixed overlap is reported
-assert.equal(layout([{ x: 0, y: 0, w: 12, h: 4 }, { x: 6, y: 2, w: 12, h: 4 }]).length, 1);
+// options, values and field references no live dashboard uses are all reported at once
+const bad = structuredClone(example), t = bad.content.tiles["6"];
+t.visualizationSettings.chartSettings.curve = "wiggly";
+t.visualizationSettings.chartSettings.glow = true;
+t.visualizationSettings.unitsOverrides[0].identifier = "nope";
+bad.content.tiles["10"].visualization = "bandChart";
+bad.content.layouts["7"].x = 6;
+const errs = validate(bad);
+for (const want of [/curve = "wiggly" isn't a real value/, /"chartSettings.glow" isn't an option/, /names field "nope"/, /bandChart can't be mocked/, /tile 7 overlaps tile 6/])
+  assert.ok(errs.some((e) => want.test(e)), `expected ${want} in:\n${errs.join("\n")}`);
 
-// every problem reported at once
-const errs = validate({ title: "x", tiles: [{ viz: "lineChart", w: 30, h: 6 }, { viz: "pie", w: 6, h: 4, title: "p", data: "d" }] });
-assert.equal(errs.length, 5, errs.join("\n"));
-
-assert.equal(fmt(2860, "ms"), "2.9 s");
-assert.equal(fmt(48210), "48.2k");
-assert.equal(fmt(1.8, "%"), "1.8%");
+const ms = formatter({ unitsOverrides: [{ identifier: "x", unitCategory: "time", baseUnit: "millisecond" }] }, "x");
+assert.equal(ms(2860), "2.86 s");
+assert.equal(ms(0), "0");
+assert.equal(formatter({}, "x")(48210), "48.2k");
+assert.equal(formatter({ unitsOverrides: [{ identifier: "p", unitCategory: "percentage", baseUnit: "percent", decimals: 1 }] }, "p")(1.84), "1.8%");
 console.log("ok");
