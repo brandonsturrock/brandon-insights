@@ -109,6 +109,7 @@ function checkPaths(obj, allowed, where, e, fields) {
 export function validate(spec) {
   const e = [], c = spec.content;
   if (!spec.name) e.push(`name (the dashboard's title) is missing`);
+  if (!TYPES[spec.mockup?.type]) e.push(`mockup.type must be one of ${Object.keys(TYPES).join(", ")} (references/dashboard-types.md)`);
   if (!c?.tiles || typeof c.tiles !== "object" || !Object.keys(c.tiles).length) return [...e, "content.tiles must be an object of tiles keyed by id"];
   if (!c.layouts) return [...e, "content.layouts is missing"];
   if (c.version !== 21) e.push(`content.version must be 21`);
@@ -149,6 +150,35 @@ export function validate(spec) {
     if (hit) e.push(`tile ${id} overlaps tile ${hit}`);
   }
   return e;
+}
+
+// ---------- per-type rules (references/dashboard-types.md): warnings, the render still succeeds ----------
+
+const TYPES = {
+  executive: { budget: [4, 10], banned: ["gauge", "histogram", "heatmap", "scatterplot", "honeycomb"], maxTableRows: 10 },
+  devops: { budget: [12, 24], banned: ["gauge"] },
+  errors: { budget: [8, 18], banned: ["gauge"] },
+  "frontend-performance": { budget: [12, 24], banned: ["gauge"] },
+  "page-level": { budget: [14, 28], banned: ["gauge"] },
+};
+
+export function lint(spec) {
+  const type = spec.mockup?.type, rule = TYPES[type], w = [];
+  if (!rule) return w;
+  const c = spec.content, data = Object.entries(c.tiles).filter(([, t]) => t.type === "data");
+  const [lo, hi] = rule.budget;
+  if (data.length < lo || data.length > hi) w.push(`${data.length} data tiles; ${type === "executive" ? "an" : "a"} ${type} dashboard has ${lo}-${hi}`);
+  const top = Math.min(...data.map(([id]) => c.layouts[id].y));
+  if (!data.some(([id, t]) => c.layouts[id].y === top && t.visualization === "singleValue")) w.push(`the first row of data tiles has no singleValue headline numbers`);
+  for (const [id, t] of data) {
+    const n = `tile ${id}${t.title ? ` "${t.title}"` : ""}`, v = t.visualization, rows = expand(t, tileTf(spec, t));
+    if (rule.banned.includes(v)) w.push(`${n}: ${v} doesn't belong on a ${type} dashboard${v === "gauge" ? "; use meterBar or singleValue" : ""}`);
+    if (v === "pieChart" || v === "donutChart") { const k = model(t, rows).slices.length; if (k > 4) w.push(`${n}: ${k} slices; a ${v} takes 2-4, use a sorted categoricalBarChart`); }
+    if (rule.maxTableRows && TABLES.includes(v) && rows.length > rule.maxTableRows) w.push(`${n}: ${rows.length} rows; a ${type} table shows ${rule.maxTableRows} at most`);
+    const duration = (t.visualizationSettings?.unitsOverrides ?? []).some((u) => u.unitCategory === "time");
+    if (duration && /\b(avg|average|mean)\b/i.test(`${t.title ?? ""} ${t.mock?.data ?? ""} ${fieldsOf(rows).join(" ")}`)) w.push(`${n}: an average duration; show p75 (and p90 for the tail) instead`);
+  }
+  return w;
 }
 
 // ---------- settings helpers ----------
@@ -332,13 +362,19 @@ function legendPos(cs, n, W, H) {
 
 function timeChart(t, m, W, H, tf) {
   const cs = t.visualizationSettings?.chartSettings ?? {}, ax = cs.leftYAxisSettings ?? {}, bars = t.visualization === "barChart";
-  const ser = m.series, n = Math.max(...ser.map((s) => s.v.length));
+  const n = Math.max(...m.series.map((s) => s.v.length));
+  if (bars && cs.valueRepresentation === "relative") {
+    // 100% stacked: each bucket's series as a share of the bucket total
+    const tot = Array.from({ length: n }, (_, i) => m.series.reduce((a, s) => a + (s.v[i] ?? 0), 0));
+    m = { ...m, series: m.series.map((s) => ({ ...s, v: s.v.map((x, i) => (tot[i] ? (x / tot[i]) * 100 : 0)) })), fmt: (v) => `${Math.round(v)}%` };
+  }
+  const ser = m.series;
   const lg = legendPos(cs, ser.length, W, H), right = lg === "right" ? Math.min(180, Math.round(W * 0.28)) : 0;
   W -= right;
   const stackMax = bars ? Math.max(...Array.from({ length: n }, (_, i) => ser.filter((s) => !s.geometry || s.geometry === "bar").reduce((a, s) => a + (s.v[i] ?? 0), 0))) : 0;
   const dataMax = Math.max(stackMax, ...ser.flatMap((s) => s.v)), dataMin = Math.min(...ser.flatMap((s) => s.v));
   const bound = (b, auto, data) => b?.mode === "custom" ? b.value : b?.mode === `data-${data}` || b === `data-${data}` ? (data === "max" ? dataMax : dataMin) : auto;
-  const min = bound(ax.min, 0, "min"), max = bound(ax.max, niceMax(dataMax), "max");
+  const rel = bars && cs.valueRepresentation === "relative", min = rel ? 0 : bound(ax.min, 0, "min"), max = rel ? 100 : bound(ax.max, niceMax(dataMax), "max");
   const showY = ax.isLabelVisible && ax.label;
   const h = H - (lg === "bottom" ? 24 : 0), top = 8, ph = h - top - 22, ys = yTicks(min, max, ph);
   const L = 12 + 6.5 * Math.max(...ys.map((v) => m.fmt(v).length)) + (showY ? 16 : 0), pw = W - L - 4, bw = pw / n;
@@ -786,6 +822,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try { spec = JSON.parse(readFileSync(inp, "utf8")); } catch (e) { console.error(`Cannot read ${inp}: ${e.message}`); process.exit(2); }
   try {
     writeFileSync(`${base}.html`, render(spec));
+    for (const w of lint(spec)) console.error(`Warning: ${w}`);
     if (flag === "--export") writeFileSync(`${base}.dashboard.json`, JSON.stringify(toDashboard(spec), null, 2) + "\n");
   } catch (e) { console.error(e.message); process.exit(1); }
   console.log(`${base}.html${flag === "--export" ? `\n${base}.dashboard.json` : ""}`);

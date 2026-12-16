@@ -1,9 +1,9 @@
-// node test-render-mockup.mjs — renders the example, exports it, and checks the allowlist guard.
+// node test-render-mockup.mjs — renders the catalogue fixture, exports it, and checks the allowlist guard.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { render, validate, toDashboard, formatter } from "./render-mockup.mjs";
+import { render, validate, lint, toDashboard, formatter } from "./render-mockup.mjs";
 
-const example = JSON.parse(readFileSync(new URL("../assets/example.mockup.json", import.meta.url), "utf8"));
+const example = JSON.parse(readFileSync(new URL("./fixtures/catalogue.mockup.json", import.meta.url), "utf8"));
 const html = render(structuredClone(example));
 for (const t of Object.values(example.content.tiles)) if (t.title) assert.ok(html.includes(t.title.replace(/&/g, "&amp;")), `missing tile ${t.title}`);
 assert.ok(!/NaN|="undefined|>undefined</.test(html), "NaN or undefined leaked into the page");
@@ -29,6 +29,13 @@ bad.content.tiles["0"].content = "## Right now\n\nFirst line\n\nSecond line";
 const errs = validate(bad);
 for (const want of [/curve = "wiggly" isn't a real value/, /"chartSettings.glow" isn't an option/, /names field "nope"/, /bandChart can't be mocked/, /tile 7 overlaps tile 6/, /tile 0: markdown is cut off at h 2 .*make it h 3/])
   assert.ok(errs.some((e) => want.test(e)), `expected ${want} in:\n${errs.join("\n")}`);
+
+// a typed dashboard warns about its own rules; the catalogue breaks several on purpose
+assert.ok(validate({ ...structuredClone(example), mockup: {} }).some((e) => /mockup.type must be one of/.test(e)));
+const warn = lint({ ...structuredClone(example), mockup: { type: "executive" } });
+for (const want of [/^13 data tiles; an executive dashboard has 4-10/, /tile 3 .*gauge doesn't belong/, /tile 15 .*heatmap doesn't belong/])
+  assert.ok(warn.some((w) => want.test(w)), `expected ${want} in:\n${warn.join("\n")}`);
+assert.match(html, /100%/, "relative barChart draws a 0-100% axis");
 
 const ms = formatter({ unitsOverrides: [{ identifier: "x", unitCategory: "time", baseUnit: "millisecond" }] }, "x");
 assert.equal(ms(2860), "2.86 s");

@@ -11,22 +11,21 @@ The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `var
 
 ## Workflow
 
-1. **Understand the ask:** the audience, the questions the dashboard answers, the scope (which frontends, pages, apps or monitors) and the data: RUM web, mobile, synthetics, or a mix. Backend tiles (services behind a page, for example) are fine as support, but the dashboard is about the frontend. If the request covers them, state your assumptions in one line and go on. If the purpose or the domain is missing, ask one round of at most 3 questions.
-2. **Design it.** Read `references/visualizations.md` and `references/frontend-data.md` every time; the second holds the real field names for `mock.data`. For variables, per-tile timeframes and what a dashboard can't do, see `references/dashboard-structure.md` and `references/tile-types.md`. Before your first spec, read `assets/example.mockup.json`, which uses every mockable visualization. To check an option, run `node <skill-dir>/scripts/list-options.mjs <viz> [path-prefix]` and use only what it lists. Its list includes leftovers that live tiles carry from other visualizations (such as `chartSettings.*` on a honeycomb); `visualizations.md` says which options the mockup draws. Write the spec to `./<slug>.mockup.json`.
-3. **Render:** `node <skill-dir>/scripts/render-mockup.mjs <slug>.mockup.json`. If it prints `Fix these:`, fix every listed problem in one edit and render again.
+1. **Classify the ask** into one dashboard type and set `mockup.type`: `executive` (leaders: is digital experience healthy, is it trending the right way), `devops` (on-call/SRE: is it broken right now, where), `errors` (what is failing, for how many users, since when), `frontend-performance` (how fast is the frontend, where is it slow) or `page-level` (one page or journey in depth). If the ask fits none clearly, ask which one, with the audience and the questions it must answer, in one round of at most 3 questions. Note the scope (frontends, pages, apps, monitors) and data (RUM web, mobile, synthetics). Backend tiles are fine as support; the dashboard is about the frontend.
+2. **Design it.** Read `references/dashboard-types.md` and follow your type's section: tile budget, sections in order, allowed and banned visualizations, timeframe, variables and the layout skeleton. Start from `assets/examples/<type>.mockup.json`. Read `references/visualizations.md` and `references/frontend-data.md` every time; the second holds the real field names for `mock.data`. For variables, per-tile timeframes and what a dashboard can't do, see `references/dashboard-structure.md` and `references/tile-types.md`. To check an option, run `node <skill-dir>/scripts/list-options.mjs <viz> [path-prefix]` and use only what it lists. Its list includes leftovers that live tiles carry from other visualizations (such as `chartSettings.*` on a honeycomb); `visualizations.md` says which options the mockup draws. Write the spec to `./<slug>.mockup.json`.
+3. **Render:** `node <skill-dir>/scripts/render-mockup.mjs <slug>.mockup.json`. If it prints `Fix these:`, fix every listed problem in one edit and render again. `Warning:` lines mean the HTML was written but the dashboard breaks its type's rules; fix them too unless the user asked for the exception, and say so.
 4. **Open it** (`open <slug>.html` on macOS, `start` on Windows). Reply in a few lines: the file path, the sections and your assumptions.
 5. **Iterate** by editing the spec and rendering again. Never hand-edit the HTML.
 6. **Only if asked** for the dashboard itself, render with `--export`. That also writes `<slug>.dashboard.json`, where each `mock` becomes a `data record(...)` query returning the sample records. `node <skill-dir>/scripts/verify-export.mjs <slug>.dashboard.json` runs those queries on the current dtctl context, read-only. `dtctl apply -f <slug>.dashboard.json` creates the dashboard; confirm the tenant first. To build it on real data, use `dt-app-dashboards` and write the DQL each tile's `mock.data` describes; the field names in `mock.records` are the output contract.
 
 ## Design rules
 
-- **Story top to bottom:** headline KPIs, then trends, then breakdowns, then detail tables. Head each section with a markdown tile (`w: 24, h: 2`, `## Heading`). Markdown tiles never scroll: the render fails if the content won't fit, and says what `h` it needs.
+`references/dashboard-types.md` decides the structure: tile budget, section order, visualizations and layout per type. Beyond it:
+
+- **Headings:** `### Heading` markdown tiles, `w: 24, h: 1`. Markdown tiles never scroll: the render fails if the content won't fit, and says what `h` it needs.
 - **Sizes:** KPI 4–6 × 3–4 (a sparkline needs 4). Trends 12–24 × 6–8. Breakdowns 8–12 × 6–8. Tables 12–24 × 7 or more. Rows add up to 24, and tiles never overlap.
-- **8–15 data tiles.** More than that means two dashboards. Say so.
-- **Pick the viz by the job it does:** one number → `singleValue`, or `gauge`/`meterBar` against a target. Change over time → `lineChart`, `areaChart` for volume, `barChart` for stacked counts. Compare categories → `categoricalBarChart` (sorted, 10 bars at most). Part of a whole with 2–5 parts → `donutChart`/`pieChart`. Distribution → `histogram`. Many entities' health → `honeycomb`. Two dimensions → `heatmap`. Correlation → `scatterplot`. Lists to act on → `table`.
-- **Frontend first:** headline numbers are things like p75 LCP/INP/CLS against the Core Web Vitals thresholds, sessions, bounce rate, error rate, conversion, synthetic availability and crash-free rate. Breakdowns go by page, browser, device, country or monitor location.
 - **Records are the real result shape:** the fields and types the real query would return (`summarize … by:{…}` gives one record per group; `timeseries`/`makeTimeseries` gives `interval` plus arrays). Use plausible values with real-looking names (LCP 1.5–4 s, error rates 0.1–5%), and the user's own app, service and page names when given.
-- **Units** come only from `unitsOverrides`. Good/warning/critical colours come from `thresholds` or colour rules; a palette (`colorPalette`) shades by magnitude. The example shows all three.
+- **Units** come only from `unitsOverrides`. Good/warning/critical colours come from `thresholds` or colour rules; a palette (`colorPalette`) shades by magnitude.
 - **`mock.data`** says what the real query returns and from where, in one line. **`mock.notes`** holds thresholds, drill-downs and caveats.
 
 ## Spec format
@@ -34,19 +33,19 @@ The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `var
 ```jsonc
 {
   "name": "Checkout health",                        // the dashboard's title
-  "mockup": { "description": "Who it's for", "theme": "dark" },   // mockup only; "light" works too
+  "mockup": { "type": "devops", "description": "Who it's for", "theme": "dark" },   // mockup only; type is required, "light" theme works too
   "content": {
     "version": 21,
     "settings": { "defaultTimeframe": { "enabled": true, "value": { "from": "now()-24h", "to": "now()" } } },
     "variables": [{ "key": "Frontend", "type": "csv", "input": "a,b", "multiple": false, "defaultValue": "a", "visible": true, "editable": true, "version": 2 }],
     "tiles": {
-      "0": { "type": "markdown", "content": "## Right now" },
+      "0": { "type": "markdown", "content": "### Right now" },
       "1": { "type": "data", "title": "p75 LCP", "visualization": "singleValue",
              "visualizationSettings": { "singleValue": { "recordField": "lcp" } },
              "timeframe": { "tileTimeframe": { "from": "now()-7d", "to": "now()" }, "tileTimeframeEnabled": true },  // optional override
              "mock": { "data": "p75 LCP of page summaries", "notes": "Good < 2.5 s", "records": [{ "lcp": 2860 }] } }
     },
-    "layouts": { "0": { "x": 0, "y": 0, "w": 24, "h": 2 }, "1": { "x": 0, "y": 2, "w": 6, "h": 4 } }
+    "layouts": { "0": { "x": 0, "y": 0, "w": 24, "h": 1 }, "1": { "x": 0, "y": 1, "w": 6, "h": 4 } }
   }
 }
 ```
@@ -55,6 +54,6 @@ Only `data` and `markdown` tiles are mocked. Collapsible `rows`, `baseQueries` a
 
 ## Maintenance
 
-- Self-check: `node scripts/test-render-mockup.mjs` prints `ok`.
+- Self-check: `node scripts/test-render-mockup.mjs` prints `ok`. It renders `scripts/fixtures/catalogue.mockup.json`, which uses every mockable visualization (and so breaks type rules on purpose).
 - Refresh the allowlist: export the dashboards of one or more tenants (ids from `dtctl get dashboards --limit 0 -o json`, then `dtctl get dashboard <id> -o json > <dir>/<id>.json`). Then run `node scripts/harvest-options.mjs <dir>... > assets/options.json`.
 - Refresh the tokens: `node scripts/build-strato-css.mjs <node_modules>/@dynatrace/strato-design-tokens`.

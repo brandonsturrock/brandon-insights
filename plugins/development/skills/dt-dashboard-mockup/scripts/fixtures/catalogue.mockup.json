@@ -1,6 +1,10 @@
 {
   "name": "Checkout experience",
-  "mockup": {"description":"For the web team: is checkout fast and error-free right now, and where do we look when it isn't?","theme":"dark"},
+  "mockup": {
+    "type": "frontend-performance",
+    "description": "For the web team: is checkout fast and error-free right now, and where do we look when it isn't?",
+    "theme": "dark"
+  },
   "content": {
     "version": 21,
     "settings": {"defaultTimeframe":{"enabled":true,"value":{"from":"now()-24h","to":"now()"}}},
@@ -148,7 +152,7 @@
         "type": "data",
         "title": "Requests by status class",
         "visualization": "barChart",
-        "visualizationSettings": {"chartSettings":{"legend":{"position":"bottom"},"colorPalette":"categorical"}},
+        "visualizationSettings": {"chartSettings":{"legend":{"position":"bottom"},"colorPalette":"categorical","valueRepresentation":"relative"}},
         "mock": {
           "data": "dt.frontend.request.count per hour, split by http.response.status_code class (user.events where characteristics.has_request)",
           "records": [
