@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Render a dashboard mockup spec to one self-contained HTML page, and export it as an importable Gen3 dashboard.
-// Usage: node render-mockup.mjs <slug>.mockup.json   → writes <slug>.html and <slug>.dashboard.json
+// Usage: node render-mockup.mjs <slug>.mockup.json [--export]   → writes <slug>.html (and <slug>.dashboard.json with --export)
 // The spec is a real dashboard document plus a "mock" block per data tile (sample result records and the real-query brief).
 // Every option is checked against assets/options.json, harvested from live dashboards.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -753,14 +753,14 @@ const ICON = {
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const inp = process.argv[2];
-  if (!inp) { console.error("Usage: node render-mockup.mjs <slug>.mockup.json"); process.exit(2); }
+  const [inp, flag] = process.argv.slice(2);
+  if (!inp) { console.error("Usage: node render-mockup.mjs <slug>.mockup.json [--export]"); process.exit(2); }
   const base = inp.replace(/(\.mockup)?\.json$/, "");
   let spec;
   try { spec = JSON.parse(readFileSync(inp, "utf8")); } catch (e) { console.error(`Cannot read ${inp}: ${e.message}`); process.exit(2); }
   try {
     writeFileSync(`${base}.html`, render(spec));
-    writeFileSync(`${base}.dashboard.json`, JSON.stringify(toDashboard(spec), null, 2) + "\n");
+    if (flag === "--export") writeFileSync(`${base}.dashboard.json`, JSON.stringify(toDashboard(spec), null, 2) + "\n");
   } catch (e) { console.error(e.message); process.exit(1); }
-  console.log(`${base}.html\n${base}.dashboard.json`);
+  console.log(`${base}.html${flag === "--export" ? `\n${base}.dashboard.json` : ""}`);
 }
