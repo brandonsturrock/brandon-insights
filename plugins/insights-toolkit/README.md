@@ -51,11 +51,9 @@ Not a deck: one four-tab page (Waterfall / All loads / Findings & metrics / Guid
 | `references/opportunities.md` | every opportunity type the data can show: detection rule and model |
 | `references/tour-authoring.md` | the `tour.json` contract |
 
-`node scripts/test-build-tour.mjs` builds the committed Astroshop fixture and checks the validation rules, and that the Dynatrace Assist engine builds the same page.
+`node scripts/test-build-tour.mjs` builds the committed Astroshop fixture and checks the validation rules.
 
-**Dynatrace Assist edition.** Assist has no shell or Node, and Knowledge Base takes at most 10 `.md` references of up to 50,000 characters per skill. So `node scripts/pack-assist.mjs` packs `~/Downloads/page-tour.zip`:
-- `dt-assist/assist-skill.md` as its `SKILL.md`, worded as one `dtctl exec function` call per step, plus `dt-assist/about.md` and the references.
-- `scripts/assist-engine.mjs` bundled with `lib/`, the queries and the template into one engine for the Dynatrace function runtime, gzipped and base64-encoded as `part-N.md` pieces, plus `run.md`. Skill files are tenant documents, so `run.md` reads the parts, checks each against its hash, unpacks them with `DecompressionStream` and runs them with `new Function`, which the runtime marks deprecated. The engine keeps each tour's data in a private `page-tour-work` document and publishes with the documents API.
+**Dynatrace Assist edition:** in the `dt-assist-toolkit` plugin, with the Assist editions of `monthly-deck` and `trending-deck`. They read this plugin's scripts, queries and templates, so changes here reach them at their next pack. `lib/tour.mjs` is shared with the page-tour engine.
 
 ## what-sessions-do
 

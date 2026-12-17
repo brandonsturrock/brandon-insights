@@ -15,7 +15,7 @@ The scripts do the data and the maths. You write `findings.md` and `tour.json`.
 
 **Shell:** every command is bash. On Windows it runs in Claude Code's Git Bash; never translate to PowerShell (if the shell is PowerShell, Step 0 stops the run). Shell state does not persist between Bash calls, so substitute literal values for `$CONTEXT`, `$PUBLISH`, `$WORK`, `$NAME` and `<SKILL_BASE_DIR>` in every command (`$HOME` stays as is). Write `<SKILL_BASE_DIR>` (this skill's base directory) with forward slashes (`C:/Users/...` on Windows) and quote the whole script path if it contains spaces.
 
-**Hosts:** Claude Code, or any Claude agent with bash, Node.js 20+ (built-in modules only, no npm) and dtctl. No browser is needed. Dynatrace Assist has no shell: it gets its own edition (`node scripts/pack-assist.mjs`). Where a step says `AskUserQuestion` and the host has no such tool, ask in plain text with the same options.
+**Hosts:** Claude Code, or any Claude agent with bash, Node.js 20+ (built-in modules only, no npm) and dtctl. No browser is needed. Dynatrace Assist has no shell: it gets its own edition, in the dt-assist-toolkit plugin. Where a step says `AskUserQuestion` and the host has no such tool, ask in plain text with the same options.
 
 **Terminal output:** between steps, say only the stage lines the scripts print (`Instance: …`, `Wrote …`), errors, and the questions below. The page carries the analysis.
 
