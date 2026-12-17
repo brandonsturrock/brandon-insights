@@ -810,7 +810,10 @@ ${vars ? `<div class="row vars"><button class="btn" title="Filters">${ICON.filte
 <main class="dash">
 ${tiles}
 </main>
-</div></body></html>`;
+</div>
+<script>/* scale the fixed canvas to narrow windows (and the Pages app) instead of scrolling sideways */
+const fit = () => { document.body.style.zoom = Math.min(1, innerWidth / ${CANVAS + 32}); }; addEventListener("resize", fit); fit();</script>
+</body></html>`;
 }
 
 // DT Flow, embedded under the family name the Strato tokens ask for ("DynatraceFlow"), so the page needs no installed font
