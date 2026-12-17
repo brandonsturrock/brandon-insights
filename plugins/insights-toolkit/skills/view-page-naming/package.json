@@ -1,0 +1,38 @@
+{
+  "name": "view-page-naming",
+  "version": "0.0.0",
+  "description": "Clean up RUM view and page names for a frontend: a Dynatrace Pages page (plain DOM) + Claude skill",
+  "scripts": {
+    "build": "node viewer/build.mjs",
+    "lint": "eslint .",
+    "test": "node --import ./tests/ts-resolve.mjs --test \"tests/*.test.ts\""
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "author": "",
+  "license": "ISC",
+  "overrides": {
+    "@microsoft/eslint-plugin-sdl": {
+      "eslint": "^10.0.0"
+    },
+    "eslint-plugin-react": {
+      "eslint": "^10.0.0"
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@microsoft/eslint-plugin-sdl": "^1.1.0",
+    "@types/node": "^24.13.3",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.10.0",
+    "eslint-plugin-n": "^18.3.0",
+    "eslint-plugin-no-secrets": "^2.3.3",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-security": "^4.0.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.69.0"
+  }
+}
