@@ -1,11 +1,11 @@
 timeseries {
     sessions=countDistinct(dt.frontend.session.active.estimated_count),
     lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
-    lcp2 = count(dt.frontend.web.page.largest_contentful_paint),
+    lcp2 = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
     inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
-    inp2 = count(dt.frontend.web.page.interaction_to_next_paint),
+    inp2 = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
     cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
-    cls2 = count(dt.frontend.web.page.cumulative_layout_shift),
+    cls2 = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count),
     t=start()
   }, from: now()@M - 6M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type, browser.name}, union: true
 | fieldsAdd d = record(sessions = sessions[], t = t[], inp=inp[], inp2=inp2[], lcp=lcp[], lcp2=lcp2[], cls=cls[], cls2=cls2[])

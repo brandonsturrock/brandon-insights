@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""dtc — CLI for the Dynatrace classic environment API (API-token auth).
+
+  dtc config set-context NAME --environment URL [--token-ref REF] [--safety-level readonly|readwrite]
+  dtc config set-credentials REF                 (prompts, or reads a piped token: pbpaste | dtc config set-credentials REF)
+  dtc config use-context|delete-context|delete-credentials NAME
+  dtc config get-contexts | current-context
+  dtc get RESOURCE [ID|LINK] [-q k=v ...]
+  dtc api PATH [-X METHOD] [-q k=v ...] [-d JSON|@file]
+  dtc usql [QUERY|-] [--from WHEN] [--to WHEN] [--tz IANA] [--links] [--csv|--json] [--width N] [-q k=v ...]
+    WHEN: 30m, 2h, 7d, 2w (ago) | 2026-12-01 | 2026-12-01T08:00 | epoch ms; a date-only --to includes that day
+    query is read from stdin when omitted or '-'; window and offsetUTC are echoed to stderr
+  dtc metrics [SELECTOR|-] [--from WHEN] [--to WHEN] [--res R] [--entity SEL] [--mz NAME] [--tz IANA] [--csv|--json] [--width N] [-q k=v ...]
+    WHEN as usql, or Dynatrace-native now-2w/w; --res defaults to Inf; time column = slot START in --tz
+
+Examples:
+  dtc get dashboards 'https://abc.apps.dynatrace.com/ui/apps/dynatrace.classic.dashboards/#dashboard;id=...'
+  dtc get entities -q entitySelector='type(SERVICE)'
+  dtc usql 'SELECT browserFamily, count(*) FROM usersession GROUP BY browserFamily' --from 7d
+  dtc usql --from 2026-12-01 --to 2026-12-15 --tz America/New_York --csv <<'EOF'
+  SELECT HOUR(startTime), count(*) FROM useraction WHERE name = 'click on "Submit"' GROUP BY HOUR(startTime)
+  EOF
+  dtc api /api/v2/metrics/query -q metricSelector='builtin:host.cpu.usage'
+"""
+import argparse, csv, getpass, json, os, re, signal, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dtc" / "config"
+KEYCHAIN_SERVICE = "dtc"
+
+RESOURCES = {
+    "dashboards": "/api/config/v1/dashboards",
+    "entities": "/api/v2/entities",
+    "problems": "/api/v2/problems",
+    "metrics": "/api/v2/metrics",
+    "settings": "/api/v2/settings/objects",
+    "schemas": "/api/v2/settings/schemas",
+    "slos": "/api/v2/slo",
+    "synthetic": "/api/v1/synthetic/monitors",
+    "webapps": "/api/config/v1/applications/web",
+    "mobileapps": "/api/config/v1/applications/mobile",
+}
+
+
+def classic_url(url):
+    """Platform (apps) URL -> classic API URL; anything else is kept."""
+    url = url.strip().rstrip("/")
+    url = url.replace(".apps.dynatrace.com", ".live.dynatrace.com")
+    return url.replace(".apps.dynatracelabs.com", ".dynatracelabs.com")
+
+
+def apps_url(url):
+    """Classic API URL -> platform (apps) URL."""
+    url = url.replace(".live.dynatrace.com", ".apps.dynatrace.com")
+    return re.sub(r"(?<!\.apps)\.dynatracelabs\.com", ".apps.dynatracelabs.com", url)
+
+
+def extract_id(arg):
+    """Accept a raw id or a pasted UI link containing id=..."""
+    m = re.search(r"[;?&#]id=([^;&]+)", arg)
+    return urllib.parse.unquote(m.group(1)) if m else arg
+
+
+def load_config():
+    return json.loads(CONFIG.read_text()) if CONFIG.exists() else {"current": None, "contexts": {}}
+
+
+def save_config(cfg):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG.write_text(json.dumps(cfg, indent=2) + "\n")
+
+
+def keychain(*args, stdin=None):
+    # -s goes first: security requires a bare -w (prompt/stdin) to be the last option
+    return subprocess.run(["security", args[0], "-s", KEYCHAIN_SERVICE, *args[1:]], input=stdin,
+                          capture_output=True, text=True)
+
+
+def die(msg):
+    sys.exit(f"dtc: {msg}")
+
+
+def cmd_config(a):
+    cfg = load_config()
+    act, name = a.action, a.name
+    if act == "get-contexts":
+        for n, c in cfg["contexts"].items():
+            print(f"{'*' if n == cfg['current'] else ' '} {n}\t{c['environment']}\t{c['safety-level']}\t{c.get('description', '')}")
+        return
+    if act == "current-context":
+        print(cfg["current"] or "")
+        return
+    if not name:
+        die(f"config {act} needs a NAME")
+    if act == "set-context":
+        c = cfg["contexts"].get(name, {"token-ref": name, "safety-level": "readwrite"})
+        if a.environment:
+            c["environment"] = classic_url(a.environment)
+        if "environment" not in c:
+            die("set-context needs --environment for a new context")
+        for key, val in (("token-ref", a.token_ref), ("safety-level", a.safety_level), ("description", a.description)):
+            if val is not None:
+                c[key] = val
+        cfg["contexts"][name] = c
+        cfg["current"] = cfg["current"] or name
+        print(f"context {name} -> {c['environment']} (token-ref {c['token-ref']})")
+    elif act == "use-context":
+        if name not in cfg["contexts"]:
+            die(f"no context {name}")
+        cfg["current"] = name
+        print(f"switched to {name}")
+    elif act == "delete-context":
+        if cfg["contexts"].pop(name, None) is None:
+            die(f"no context {name}")
+        if cfg["current"] == name:
+            cfg["current"] = None
+        print(f"deleted context {name}; credentials kept (dtc config delete-credentials {name})")
+    elif act == "set-credentials":
+        token = (getpass.getpass("API token: ") if sys.stdin.isatty() else sys.stdin.read()).strip()
+        if not re.fullmatch(r"dt0[a-z]\d{2}\.[A-Za-z0-9._-]+", token):
+            die("that doesn't look like a Dynatrace token (dt0c01.…); nothing stored")
+        # token goes via stdin so it never shows up in the process list
+        r = keychain("add-generic-password", "-U", "-a", name, "-w", stdin=f"{token}\n{token}\n")
+        if r.returncode:
+            die(r.stderr.strip())
+        print(f"credentials {name} stored in Keychain")
+        return
+    elif act == "delete-credentials":
+        if keychain("delete-generic-password", "-a", name).returncode:
+            die(f"no credentials {name}")
+        print(f"deleted credentials {name}")
+        return
+    save_config(cfg)
+
+
+def resolve(ctx_name):
+    cfg = load_config()
+    name = ctx_name or os.environ.get("DTC_CONTEXT") or cfg["current"]
+    if not name or name not in cfg["contexts"]:
+        die("no context; run: dtc config set-context NAME --environment URL")
+    c = cfg["contexts"][name]
+    r = keychain("find-generic-password", "-a", c["token-ref"], "-w")
+    if r.returncode:
+        die(f"no credentials {c['token-ref']}; run: dtc config set-credentials {c['token-ref']}")
+    return c, r.stdout.strip()
+
+
+def request(base, token, path, method="GET", params=None, body=None):
+    url = base + "/" + path.lstrip("/")
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, data=body, method=method, headers={
+        "Authorization": f"Api-Token {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")
+        label = "USQL" if "userSessionQueryLanguage" in path else "metrics" if "/metrics" in path else None
+        if label and e.code in (400, 404):  # USQL reports query errors as 404
+            try:
+                err = json.loads(body)["error"]
+                extra = "".join(f"\n  {v.get('path', '')}: {v.get('message')}" for v in err.get("constraintViolations") or [])
+                die(f"{label} error: {err['message']}{extra}")
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
+        die(f"{method} {path} -> HTTP {e.code}\n{body}")
+    except urllib.error.URLError as e:
+        die(f"{method} {path} -> {e.reason}")
+    return json.loads(raw) if raw else None
+
+
+def get_all(base, token, path, params):
+    """GET, following v2 nextPageKey pagination and merging the list field."""
+    page = request(base, token, path, params=params)
+    result = page
+    while isinstance(page, dict) and page.get("nextPageKey"):
+        # v2 rule: nextPageKey must be sent alone
+        page = request(base, token, path, params={"nextPageKey": page["nextPageKey"]})
+        for k, v in page.items():
+            if isinstance(v, list):
+                result[k].extend(v)
+    if isinstance(result, dict):
+        result.pop("nextPageKey", None)
+    return result
+
+
+def parse_params(pairs):
+    out = {}
+    for p in pairs or []:
+        k, sep, v = p.partition("=")
+        if not sep:
+            die(f"-q expects k=v, got {p!r}")
+        out[k] = v
+    return out
+
+
+def cmd_get(a):
+    if a.resource not in RESOURCES:
+        die(f"unknown resource {a.resource}; one of: {', '.join(RESOURCES)}")
+    ctx, token = resolve(a.context)
+    base = ctx["environment"]
+    path = RESOURCES[a.resource]
+    params = parse_params(a.q)
+    metrics = a.resource == "metrics"
+    if metrics and (a.id or a.table or params.keys() & {"metricSelector", "text"}):
+        params.setdefault("fields", "+unit,+defaultAggregation,+aggregationTypes,+dimensionDefinitions,+transformations")
+    if a.id:
+        out = request(base, token, f"{path}/{urllib.parse.quote(extract_id(a.id), safe='')}", params=params)
+    else:
+        out = get_all(base, token, path, params)
+    if a.table and metrics:
+        ms = out.get("metrics", [out])
+        print(table(["id", "unit", "default agg", "dims"],
+                    [[m["metricId"], m.get("unit"), (m.get("defaultAggregation") or {}).get("type"),
+                      [d.get("key") for d in m.get("dimensionDefinitions") or []]] for m in ms]))
+    else:
+        print(json.dumps(out, indent=2))
+
+
+def cmd_api(a):
+    ctx, token = resolve(a.context)
+    base = ctx["environment"]
+    body = None
+    if a.d:
+        body = (Path(a.d[1:]).read_text() if a.d.startswith("@") else a.d).encode()
+    method = (a.X or ("POST" if body else "GET")).upper()
+    if method != "GET" and ctx["safety-level"] == "readonly":
+        die(f"context is readonly; {method} blocked")
+    params = parse_params(a.q)
+    out = get_all(base, token, a.path, params) if method == "GET" else request(base, token, a.path, method, params, body)
+    if out is not None:
+        print(json.dumps(out, indent=2))
+
+
+def since_ms(ago, now_ms, tz=None, end=False):
+    """'30m'/'2h'/'7d'/'2w' ago, epoch ms, or ISO date/datetime (naive = tz, else local) -> epoch ms.
+    end=True: a date-only value means the end of that day."""
+    if m := re.fullmatch(r"(\d+)([mhdw])", ago):
+        return now_ms - int(m.group(1)) * {"m": 60_000, "h": 3_600_000, "d": 86_400_000, "w": 604_800_000}[m.group(2)]
+    if re.fullmatch(r"\d{11,}", ago):
+        return int(ago)
+    try:
+        d = datetime.fromisoformat(ago)
+    except ValueError:
+        die(f"time expects 30m, 2h, 7d, 2w, 2026-12-01[T08:00] or epoch ms; got {ago!r}")
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=tz) if tz else d.astimezone()
+    if end and len(ago) == 10:
+        d += timedelta(days=1)
+    return int(d.timestamp() * 1000)
+
+
+def local(ms, tz=None):
+    return datetime.fromtimestamp(ms / 1000).astimezone(tz)
+
+
+def emit(cols, rows, as_csv, width=None):
+    if as_csv:
+        w = csv.writer(sys.stdout)
+        w.writerow(cols)
+        w.writerows([", ".join(map(str, v)) if isinstance(v, list) else v for v in r] for r in rows)
+    else:
+        print(table([cell(c, width) for c in cols], [[cell(v, width) for v in r] for r in rows]))
+
+
+def cell(v, width=None):
+    if isinstance(v, float):
+        return f"{v:.2f}".rstrip("0").rstrip(".")
+    if isinstance(v, list):
+        s = ", ".join(cell(x) for x in v)
+    else:
+        s = "" if v is None else str(v)
+    return s[:width - 1] + "…" if width and len(s) > width else s
+
+
+def table(cols, rows):
+    rows = [[cell(v) for v in r] for r in rows]
+    widths = [max(len(x) for x in col) for col in zip(cols, *rows)]
+    return "\n".join("  ".join(x.ljust(w) for x, w in zip(r, widths)).rstrip() for r in [cols, *rows])
+
+
+def replay_links(env, out):
+    """Classic Session Replay player URL per row, from the addDeepLinkFields columns."""
+    cols = out["columnNames"] + out.get("additionalColumnNames", [])
+    rows = [r + x for r, x in zip(out["values"], out.get("additionalValues", [[]] * len(out["values"])))]
+    pre = "usersession." if "usersession.internalUserId" in cols else ""
+    need = [pre + f for f in ("internalUserId", "userSessionId", "startTime", "endTime")]
+    if not all(f in cols for f in need):
+        return None
+    action = cols.index("startTime") if pre and "startTime" in cols else None
+    links = []
+    for r in rows:
+        uid, sid, start, end = (r[cols.index(f)] for f in need)
+        at = r[action] - 2500 if action is not None else start
+        links.append(f"{apps_url(env)}/ui/apps/dynatrace.classic.session.segmentation/ui/user-sessions/{uid}"
+                     f"/session-details/player?gtf=-2h&gf=all&userId={uid}&sessionId={start}x{end}x{sid}"
+                     f"&playerTime={at}&deviceType=web")
+    return links
+
+
+def cmd_usql(a):
+    ctx, token = resolve(a.context)
+    query = sys.stdin.read() if a.query == "-" else a.query
+    tz = ZoneInfo(a.tz) if a.tz else None
+    now = int(time.time() * 1000)
+    start = since_ms(a.from_, now, tz)
+    end = since_ms(a.to, now, tz, end=True) if a.to else now
+    offset = int(local(start, tz).utcoffset().total_seconds() // 60)
+    params = {"query": query, "explain": "false", "startTimestamp": start, "endTimestamp": end, "offsetUTC": offset}
+    if a.links:
+        params["addDeepLinkFields"] = "true"
+    params.update(parse_params(a.q))
+    out = request(ctx["environment"], token, "/api/v1/userSessionQueryLanguage/table", params=params)
+    fmt = "%Y-%m-%d %H:%M"
+    print(f"# window {local(start, tz):{fmt}} → {local(end, tz):{fmt} %Z} (offsetUTC {offset})", file=sys.stderr)
+    if out.get("extrapolationLevel", 1) != 1:
+        print(f"# extrapolationLevel {out['extrapolationLevel']}: counts are scaled estimates", file=sys.stderr)
+    if len(out["values"]) == 1000 and re.search(r"\bGROUP\s+BY\b", query, re.I):
+        print("# 1000 rows returned: GROUP BY results cap at 1000, so the output may be truncated", file=sys.stderr)
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return
+    cols, rows = out["columnNames"], out["values"]
+    if not a.csv:
+        rows = [[cell(v, a.width) for v in r] for r in rows]
+    if a.links:
+        links = replay_links(ctx["environment"], out)
+        if links is None:
+            print("# --links: no session fields in this result (aggregated query?)", file=sys.stderr)
+        else:
+            cols, rows = cols + ["replay"], [r + [u] for r, u in zip(rows, links)]
+    emit(cols, rows, a.csv)
+
+
+RES_MS = {"s": 1000, "m": 60_000, "h": 3_600_000, "d": 86_400_000, "w": 604_800_000}
+
+
+def res_ms(res):
+    """'5m' -> 300000; None for Inf, months, years."""
+    m = re.fullmatch(r"(\d*)([smhdw])", res or "")
+    return int(m.group(1) or 1) * RES_MS[m.group(2)] if m else None
+
+
+def flatten(result, labels, tz, step):
+    """Series per metric -> rows outer-joined on (dimensions, time); columns: dims, [time], one per metric."""
+    dims, joined = {}, {}
+    for r in result:
+        for s in r["data"]:
+            dm = s.get("dimensionMap") or {}
+            dims.update(dict.fromkeys(dm))
+            for t, v in zip(s["timestamps"], s["values"]):
+                joined.setdefault((tuple(sorted(dm.items())), t), {})[r["metricId"]] = v
+    cols = list(dims) + ([] if step == "Inf" else ["time"]) + list(labels.values())
+    rows = []
+    for (dm, t), vals in joined.items():
+        dm = dict(dm)
+        when = [] if step == "Inf" else [local(t - (step or 0), tz).isoformat(timespec="minutes")]
+        rows.append([dm.get(k) for k in dims] + when + [vals.get(m) for m in labels])
+    return cols, rows
+
+
+def metric_units(base, token, ids):
+    """metricId -> unit via descriptors; expressions have none, so a failed lookup is skipped."""
+    def look(sel):
+        try:
+            return {m["metricId"]: m.get("unit") for m in
+                    get_all(base, token, "/api/v2/metrics", {"metricSelector": sel, "fields": "unit"})["metrics"]}
+        except SystemExit:
+            return {}
+    return look(",".join(ids)) or {k: v for i in ids for k, v in look(i).items()}
+
+
+def cmd_metrics(a):
+    ctx, token = resolve(a.context)
+    sel = sys.stdin.read().strip() if a.selector == "-" else a.selector
+    tz = ZoneInfo(a.tz) if a.tz else None
+    now = int(time.time() * 1000)
+    when = lambda v, end=False: v if v.startswith("now") else since_ms(v, now, tz, end)
+    params = {"metricSelector": sel, "from": when(a.from_), "resolution": a.res}
+    if a.to:
+        params["to"] = when(a.to, True)
+    if a.entity:
+        params["entitySelector"] = a.entity
+    if a.mz:
+        params["mzSelector"] = f'mzName("{a.mz}")'
+    params.update(parse_params(a.q))
+    out = get_all(ctx["environment"], token, "/api/v2/metrics/query", params)
+    show = lambda v: v if isinstance(v, str) else f"{local(v, tz):%Y-%m-%d %H:%M %Z}"
+    err = lambda m: print(m, file=sys.stderr)
+    err(f"# window {show(params['from'])} → {show(params.get('to', now))}")
+    res, asked = out.get("resolution"), params["resolution"]
+    err(f"# resolution {res}")
+    if res != asked and not asked.isdigit():
+        err(f"# WARNING: asked for resolution {asked}, got {res}: retention downgraded it (1m→5m after 14d, 5m→1h after 28d, 1h→1d after 400d)")
+    for w in out.get("warnings") or []:
+        err(f"# warning: {w}")
+    for r in out["result"]:
+        for w in r.get("warnings") or []:
+            err(f"# warning ({r['metricId']}): {w}")
+        if not r["data"]:
+            err(f"# {r['metricId']}: 0 series")
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return
+    ids = list(dict.fromkeys(r["metricId"] for r in out["result"]))
+    units = metric_units(ctx["environment"], token, ids) if ids else {}
+    labels = {m: m + (" (µs)" if units.get(m) == "MicroSecond" else "") for m in ids}
+    step = "Inf" if res == "Inf" else res_ms(res)
+    if step is None:
+        err(f"# time = slot END (resolution {res} has no fixed length)")
+    cols, rows = flatten(out["result"], labels, tz, step)
+    emit(cols, rows, a.csv, a.width)
+
+
+def main(argv=None):
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # quiet exit when piped into head
+    p = argparse.ArgumentParser(prog="dtc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--context", help="context for this invocation (env: DTC_CONTEXT; never persisted)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("config", help="manage contexts and credentials")
+    c.add_argument("action", choices=["set-context", "use-context", "get-contexts", "current-context",
+                                      "delete-context", "set-credentials", "delete-credentials"])
+    c.add_argument("name", nargs="?")
+    c.add_argument("--environment", help="environment URL (apps URLs are converted to the classic API host)")
+    c.add_argument("--token-ref", help="credentials name (default: context name)")
+    c.add_argument("--safety-level", choices=["readonly", "readwrite"])
+    c.add_argument("--description")
+    c.set_defaults(fn=cmd_config)
+
+    g = sub.add_parser("get", help="get a resource list or one item")
+    g.add_argument("resource", help=", ".join(RESOURCES))
+    g.add_argument("id", nargs="?", help="id or pasted UI link")
+    g.add_argument("-q", action="append", metavar="K=V", help="query param (repeatable)")
+    g.add_argument("--table", action="store_true", help="metrics only: id | unit | default agg | dims")
+    g.set_defaults(fn=cmd_get)
+
+    r = sub.add_parser("api", help="raw request to any classic API path")
+    r.add_argument("path")
+    r.add_argument("-X", metavar="METHOD")
+    r.add_argument("-q", action="append", metavar="K=V", help="query param (repeatable)")
+    r.add_argument("-d", metavar="JSON|@file", help="request body")
+    r.set_defaults(fn=cmd_api)
+
+    u = sub.add_parser("usql", help="run a USQL query (needs DTAQLAccess)")
+    u.add_argument("query", nargs="?", default="-", help="USQL query; '-' or omitted reads stdin")
+    u.add_argument("--from", dest="from_", metavar="WHEN", default="2h", help="start: 30m/2h/7d/2w ago, ISO date[time], epoch ms (default 2h)")
+    u.add_argument("--to", metavar="WHEN", help="end, same formats (default now; a date-only value includes that day)")
+    u.add_argument("--tz", metavar="IANA", help="zone for naive dates and HOUR()/DAY() buckets via offsetUTC (default: local)")
+    u.add_argument("--links", action="store_true", help="append a Session Replay URL column (addDeepLinkFields)")
+    u.add_argument("--width", type=int, metavar="N", help="truncate table cells to N chars")
+    u.add_argument("-q", action="append", metavar="K=V", help="extra API param, overrides defaults (pageSize, explain, ...)")
+    fmt = u.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true", help="raw API response")
+    fmt.add_argument("--csv", action="store_true", help="CSV output")
+    u.set_defaults(fn=cmd_usql)
+
+    m = sub.add_parser("metrics", help="query /api/v2/metrics/query as a flat table")
+    m.add_argument("selector", nargs="?", default="-", help="metric selector; '-' or omitted reads stdin")
+    m.add_argument("--from", dest="from_", metavar="WHEN", default="2h", help="start: 30m/2h/7d/2w ago, ISO date[time], epoch ms, now-2w/w (default 2h)")
+    m.add_argument("--to", metavar="WHEN", help="end, same formats (default now; a date-only value includes that day)")
+    m.add_argument("--res", default="Inf", help="resolution: Inf (default, one value per series), 1m, 5m, 1h, 1d, 1w, ...")
+    m.add_argument("--entity", metavar="SEL", help="entitySelector")
+    m.add_argument("--mz", metavar="NAME", help='management zone, sent as mzSelector=mzName("NAME")')
+    m.add_argument("--tz", metavar="IANA", help="zone for naive dates and the time column (display only; default: local)")
+    m.add_argument("--width", type=int, metavar="N", help="truncate table cells and headers to N chars")
+    m.add_argument("-q", action="append", metavar="K=V", help="extra API param, overrides defaults")
+    mf = m.add_mutually_exclusive_group()
+    mf.add_argument("--json", action="store_true", help="raw API response")
+    mf.add_argument("--csv", action="store_true", help="CSV output (full precision)")
+    m.set_defaults(fn=cmd_metrics)
+
+    a = p.parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

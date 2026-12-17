@@ -1,5 +1,5 @@
 timeseries {
-    errors = count(dt.frontend.error.count),
+    errors = sum(dt.frontend.error.count),
     t = start()
   }, by: {device.type, error.type}, interval: 1d, from: (now()-1M)@M - 2d, to: now()@M, filter: frontend.name == "{{.frontend}}"
 | fieldsAdd d = record(t=t[], e=errors[])
