@@ -9,25 +9,18 @@
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/brandonsturrock/brandon-insights.git",
-        "path": "plugins/tools"
+        "path": "plugins/tools",
+        "ref": "tools-v2.15.2"
       },
       "description": "Workflows for Dynatrace Business Insights"
-    },
-    {
-      "name": "development",
-      "source": {
-        "source": "git-subdir",
-        "url": "https://github.com/brandonsturrock/brandon-insights.git",
-        "path": "plugins/development"
-      },
-      "description": "Frontend development skills for Dynatrace AppEngine apps"
     },
     {
       "name": "dtc",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/brandonsturrock/brandon-insights.git",
-        "path": "plugins/dtc"
+        "path": "plugins/dtc",
+        "ref": "dtc-v0.1.0"
       },
       "description": "dtc CLI for the Dynatrace classic API, with USQL and classic metrics skills"
     }

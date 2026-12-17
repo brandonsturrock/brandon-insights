@@ -1,4 +1,4 @@
-# Attaches one zip per skill to every published release, so somebody who wants
+# Attaches one zip per live skill to every published release, so somebody who wants
 # a single skill can download it without cloning the repo or installing the
 # plugin, plus one zip per plugin (<plugin>-plugin.zip) for Customize > Plugins
 # > Add > Upload plugin in the Claude apps. Publish a release in the GitHub UI
@@ -26,10 +26,23 @@ jobs:
           # On a manual run, pack the tagged release, not whatever main holds now.
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
+      - name: Pick the plugins to pack
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          # Only plugins listed in the marketplace are live. A <plugin>-vX.Y.Z
+          # tag packs that plugin alone; a plain vX.Y.Z tag packs every listed one.
+          jq -r '.plugins[].source.path' .claude-plugin/marketplace.json > plugins.txt
+          if grep -qx "plugins/${TAG%-v*}" plugins.txt; then
+            echo "plugins/${TAG%-v*}" > plugins.txt
+          fi
+          cat plugins.txt
+
       - name: Build one zip per skill
         run: |
           mkdir dist
-          for skill in plugins/*/skills/*/; do
+          for skill in $(sed 's|$|/skills/*/|' plugins.txt); do
+            [ -d "$skill" ] || continue
             name=$(basename "$skill")
             # Skill names are the download filename, so a name used by two
             # plugins would silently overwrite. Fail instead.
@@ -45,7 +58,7 @@ jobs:
 
       - name: Build one zip per plugin
         run: |
-          for plugin in plugins/*/; do
+          for plugin in $(cat plugins.txt); do
             name="$(basename "$plugin")-plugin"
             if [ -e "dist/$name.zip" ]; then
               echo "::error::a skill named '$name' clashes with the plugin zip — rename the skill"
