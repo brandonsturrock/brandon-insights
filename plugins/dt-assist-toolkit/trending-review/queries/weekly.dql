@@ -1,0 +1,25 @@
+timeseries {
+    sessions = countDistinct(dt.frontend.session.active.estimated_count),
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    t = start()
+  }, from: now()@M - 6M, to: now()@M, interval: 7d, filter: frontend.name == "{{.frontend}}", union: true
+| fieldsAdd d = record(t = t[], sessions = sessions[], lcp = lcp[], inp = inp[], cls = cls[])
+| expand d
+| filter d[t] >= now()@M - 6M and d[t] < now()@M
+| fields t = d[t], sessions = d[sessions], lcp = if(d[lcp] > 0, d[lcp]), inp = if(d[inp] > 0, d[inp]), cls = d[cls] / 10000
+| filterOut isNull(sessions) and isNull(lcp) and isNull(inp) and isNull(cls)
+| summarize rows = collectArray(record(t = t, sessions = sessions, lcp = lcp, inp = inp, cls = cls)),
+    smax = max(sessions), lmax = max(lcp), imax = max(inp), cmax = max(cls)
+| fieldsAdd ls = if(lmax > 4000, lmax * 1.1, else: 4400.0), is = if(imax > 500, imax * 1.1, else: 550.0), cs = if(cmax > 0.25, cmax * 1.1, else: 0.275)
+| expand r = rows
+| sort r[t] asc
+| fields week = formatTimestamp(r[t], format: "MMM d"),
+    sessions = r[sessions], sessions_h = round(r[sessions] / smax, decimals: 3),
+    lcp_ms = round(r[lcp]), lcp_h = round(r[lcp] / ls, decimals: 3),
+    inp_ms = round(r[inp]), inp_h = round(r[inp] / is, decimals: 3),
+    cls = round(r[cls], decimals: 3), cls_h = round(r[cls] / cs, decimals: 3),
+    lcp_good_h = round(2500.0 / ls, decimals: 3), lcp_poor_h = round(4000.0 / ls, decimals: 3),
+    inp_good_h = round(200.0 / is, decimals: 3), inp_poor_h = round(500.0 / is, decimals: 3),
+    cls_good_h = round(0.1 / cs, decimals: 3), cls_poor_h = round(0.25 / cs, decimals: 3)

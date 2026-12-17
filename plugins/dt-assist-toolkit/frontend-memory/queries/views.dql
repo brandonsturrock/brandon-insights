@@ -1,0 +1,5 @@
+fetch user.events, from: now()-7d
+| filter frontend.name == "{{.frontend}}" and characteristics.has_navigation
+| summarize navs = count(), sessions = countDistinct(dt.rum.session.id), detected = takeAny(view.detected_name), url_paths = collectDistinct(view.url.path, maxLength: 5), by: {view.name}
+| sort navs desc
+| limit 40

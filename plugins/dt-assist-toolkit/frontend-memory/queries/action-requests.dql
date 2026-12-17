@@ -1,0 +1,14 @@
+fetch user.events, from: now()-{{.hours}}h
+| filter frontend.name == "{{.frontend}}" and characteristics.has_request and url.provider == "first_party" and isNotNull(user_action.instance_id)
+| filter not matchesValue(url.path, {"*.js", "*.css", "*.png", "*.svg", "*.jpg", "*.gif", "*.woff*", "*.ico", "*.webp", "*.map"})
+| lookup [
+    fetch user.events, from: now()-{{.hours}}h
+    | filter frontend.name == "{{.frontend}}" and characteristics.classifier == "user_action"
+    | fields user_action.instance_id, user_action.name
+  ], sourceField: user_action.instance_id, lookupField: user_action.instance_id, fields: {user_action.name}
+| filter isNotNull(user_action.name)
+| summarize requests = count(), by: {user_action.name, http.request.method, url.path}
+| sort requests desc
+| summarize action_requests = sum(requests), top_requests = collectArray(concat(coalesce(http.request.method, "?"), " ", url.path, " (", toString(requests), ")"), maxLength: 4), by: {user_action.name}
+| sort action_requests desc
+| limit 60

@@ -1,0 +1,12 @@
+fetch user.sessions, from: (now()-1M)@M, to: now()@M
+| filter in("{{.frontend}}", frontend.name)
+| filter dt.rum.user_type == "real_user"
+| filterOut isNull(device.type)
+| summarize total = count(), js = countIf(error.exception_count > 0), req = countIf(error.http_5xx_count + error.http_4xx_count + error.csp_violation_count > 0), by: { t = bin(start_time, 1d) }
+| fieldsAdd js_pct = 100.0 * js / total, req_pct = 100.0 * req / total
+| summarize rows = collectArray(record(t = t, js_pct = js_pct, req_pct = req_pct)), pmax = max(if(js_pct > req_pct, js_pct, else: req_pct)),
+    js_month_pct = round(100.0 * sum(js) / sum(total), decimals: 2), req_month_pct = round(100.0 * sum(req) / sum(total), decimals: 2)
+| expand r = rows
+| sort r[t] asc
+| fields day = formatTimestamp(r[t], format: "MMM d"), request_error_pct = round(r[req_pct], decimals: 2), js_error_pct = round(r[js_pct], decimals: 2),
+    request_error_h = round(r[req_pct] / (pmax * 1.1), decimals: 3), js_error_h = round(r[js_pct] / (pmax * 1.1), decimals: 3), req_month_pct, js_month_pct

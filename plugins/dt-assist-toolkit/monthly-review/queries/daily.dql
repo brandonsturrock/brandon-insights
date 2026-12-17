@@ -1,0 +1,36 @@
+timeseries {
+    s = countDistinct(dt.frontend.session.active.estimated_count),
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    n = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    ni = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    nc = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count),
+    t = start()
+  }, from: (now()-1M)@M - 2d, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type}
+| filterOut isNull(device.type)
+| fieldsAdd d = record(t=t[], s=s[], lcp=lcp[], n=n[], inp=inp[], ni=ni[], cls=cls[], nc=nc[])
+| expand d
+| filter d[t] >= (now()-1M)@M
+| summarize
+    desktop = sum(if(device.type == "desktop", d[s], else: 0)),
+    mobile = sum(if(device.type == "mobile", d[s], else: 0)),
+    other = sum(if(not in(device.type, {"desktop", "mobile"}), d[s], else: 0)),
+    lcp = sum(d[lcp] * d[n]) / sum(d[n]),
+    inp = sum(d[inp] * d[ni]) / sum(d[ni]),
+    cls = sum(d[cls] * d[nc]) / sum(d[nc]) / 10000,
+  by: { t = d[t] }
+| summarize rows = collectArray(record(t = t, desktop = desktop, mobile = mobile, other = other, lcp = lcp, inp = inp, cls = cls)),
+    smax = max(desktop + mobile + other), lmax = max(lcp), imax = max(inp), cmax = max(cls)
+| fieldsAdd ls = if(lmax > 4000, lmax * 1.1, else: 4400.0), is = if(imax > 500, imax * 1.1, else: 550.0), cs = if(cmax > 0.25, cmax * 1.1, else: 0.275)
+| expand r = rows
+| sort r[t] asc
+| fields day = formatTimestamp(r[t], format: "MMM d"),
+    desktop = r[desktop], mobile = r[mobile], other = r[other],
+    desktop_h = round(r[desktop] / smax, decimals: 3), mobile_h = round(r[mobile] / smax, decimals: 3), other_h = round(r[other] / smax, decimals: 3),
+    lcp_ms = round(r[lcp]), lcp_h = round(r[lcp] / ls, decimals: 3),
+    inp_ms = round(r[inp]), inp_h = round(r[inp] / is, decimals: 3),
+    cls = round(r[cls], decimals: 3), cls_h = round(r[cls] / cs, decimals: 3),
+    lcp_good_h = round(2500.0 / ls, decimals: 3), lcp_poor_h = round(4000.0 / ls, decimals: 3),
+    inp_good_h = round(200.0 / is, decimals: 3), inp_poor_h = round(500.0 / is, decimals: 3),
+    cls_good_h = round(0.1 / cs, decimals: 3), cls_poor_h = round(0.25 / cs, decimals: 3)

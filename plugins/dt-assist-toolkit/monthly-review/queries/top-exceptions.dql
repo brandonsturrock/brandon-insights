@@ -1,0 +1,12 @@
+fetch user.events, from: (now()-1M)@M, to: now()@M
+| filter frontend.name == "{{.frontend}}"
+| filter dt.rum.user_type == "real_user"
+| filter characteristics.has_exception == true
+| filterOut isNull(exception.type)
+| summarize count = sum(dt.system.sampling_ratio), by: { type = exception.type, message = exception.message }
+| sort count desc
+| limit 8
+| summarize rows = collectArray(record(type = type, message = message, count = count)), cmax = max(count)
+| expand r = rows
+| fields count = r[count], count_w = round(100.0 * r[count] / cmax, decimals: 1), type = r[type], message = substring(r[message], from: 0, to: 140)
+| sort count desc

@@ -1,0 +1,36 @@
+timeseries {
+    s = countDistinct(dt.frontend.session.active.estimated_count),
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    n = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    ni = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    nc = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count),
+    t = start()
+  }, from: now()@M - 6M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type, browser.name}, union: true
+| filterOut isNull(device.type)
+| fieldsAdd d = record(t = t[], s = s[], lcp = lcp[], n = n[], inp = inp[], ni = ni[], cls = cls[], nc = nc[])
+| expand d
+| summarize visits = sum(d[s]), lcp = sum(d[lcp] * d[n]) / sum(d[n]), inp = sum(d[inp] * d[ni]) / sum(d[ni]), cls = sum(d[cls] * d[nc]) / sum(d[nc]) / 10000,
+    by: { m = d[t]@M, device = device.type, browser = coalesce(browser.name, "Unknown") }
+| fieldsAdd lcp = if(lcp > 0, round(lcp)), inp = if(inp > 0, round(inp)), cls = round(cls, decimals: 3)
+| summarize months = collectArray(record(m = m, visits = visits, lcp = lcp, inp = inp, cls = cls)),
+    cur = sum(if(m == now()@M - 1M, visits, else: 0)), prev = sum(if(m == now()@M - 2M, visits, else: 0)),
+    lcp_last = takeMax(if(m == now()@M - 1M, lcp)), inp_last = takeMax(if(m == now()@M - 1M, inp)), cls_last = takeMax(if(m == now()@M - 1M, cls)),
+    vmax = max(visits),
+  by: { device, browser }
+| filter cur > 0 or prev > 10
+| sort cur desc
+| limit 6
+| summarize panels = collectArray(record(device = device, browser = browser, months = months, cur = cur, vmax = vmax, lcp_last = lcp_last, inp_last = inp_last, cls_last = cls_last)), shown = sum(cur)
+| expand p = panels
+| expand mo = p[months]
+| fieldsAdd lcp = p[lcp_last], inp = p[inp_last], cls = p[cls_last]
+| sort p[cur] desc, p[browser] asc, p[device] asc, mo[m] asc
+| fields panel = concat(p[browser], " · ", upper(substring(p[device], from: 0, to: 1)), substring(p[device], from: 1)),
+    latest_visits = p[cur], share_pct = if(shown > 0, round(100.0 * p[cur] / shown, decimals: 1)),
+    lcp_ms = lcp, lcp_rating = if(isNull(lcp), "none", else: if(lcp < 2500, "good", else: if(lcp < 4000, "ni", else: "poor"))),
+    inp_ms = inp, inp_rating = if(isNull(inp), "none", else: if(inp < 200, "good", else: if(inp < 500, "ni", else: "poor"))),
+    cls, cls_rating = if(isNull(cls), "none", else: if(cls < 0.1, "good", else: if(cls < 0.25, "ni", else: "poor"))),
+    month = formatTimestamp(mo[m], format: "MMM"), visits = mo[visits], visits_h = if(p[vmax] > 0, round(mo[visits] / p[vmax], decimals: 3), else: 0.0),
+    month_lcp_ms = mo[lcp], month_inp_ms = mo[inp], month_cls = mo[cls]

@@ -1,0 +1,14 @@
+fetch user.events, from: (now()-1M)@M, to: now()@M
+| filter frontend.name == "{{.frontend}}"
+| filter characteristics.classifier == "page_summary"
+| filter dt.rum.user_type == "real_user"
+| fieldsAdd lcp_ms = toLong(web_vitals.largest_contentful_paint) / 1000000, inp_ms = toLong(web_vitals.interaction_to_next_paint) / 1000000, cls_val = toDouble(web_vitals.cumulative_layout_shift)
+| summarize
+    lcp_good = countIf(lcp_ms < 2500), lcp_poor = countIf(lcp_ms >= 4000), lcp_total = countIf(isNotNull(lcp_ms)),
+    inp_good = countIf(inp_ms < 200), inp_poor = countIf(inp_ms >= 500), inp_total = countIf(isNotNull(inp_ms)),
+    cls_good = countIf(cls_val < 0.1), cls_poor = countIf(cls_val >= 0.25), cls_total = countIf(isNotNull(cls_val))
+| fields
+    lcp_good_pct = round(100.0 * lcp_good / lcp_total, decimals: 1), lcp_poor_pct = round(100.0 * lcp_poor / lcp_total, decimals: 1),
+    inp_good_pct = round(100.0 * inp_good / inp_total, decimals: 1), inp_poor_pct = round(100.0 * inp_poor / inp_total, decimals: 1),
+    cls_good_pct = round(100.0 * cls_good / cls_total, decimals: 1), cls_poor_pct = round(100.0 * cls_poor / cls_total, decimals: 1)
+| fieldsAdd lcp_ni_pct = round(100 - lcp_good_pct - lcp_poor_pct, decimals: 1), inp_ni_pct = round(100 - inp_good_pct - inp_poor_pct, decimals: 1), cls_ni_pct = round(100 - cls_good_pct - cls_poor_pct, decimals: 1)
