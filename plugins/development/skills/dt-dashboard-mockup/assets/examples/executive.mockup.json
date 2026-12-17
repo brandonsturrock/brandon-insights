@@ -313,7 +313,7 @@
         },
         "mock": {
           "data": "Distinct dt.rum.session.id per journey step, matched on page.name (web) and view.name (apps), real users, sorted by step order",
-          "notes": "Biggest drop is cart to checkout; drill into the checkout page-level dashboard",
+          "notes": "Biggest drop is cart to checkout",
           "records": [
             {"step":"Viewed a product","sessions":2380000},
             {"step":"Added to cart","sessions":826000},
@@ -322,10 +322,6 @@
             {"step":"Order confirmed","sessions":154000}
           ]
         }
-      },
-      "11": {
-        "type": "markdown",
-        "content": "**Drill down**\n\n- [Frontend performance](#): which vital fails, where\n- [Errors](#): what users hit most\n- [Checkout page](#): the cart-to-checkout drop\n- [On-call](#): live health and synthetics"
       }
     },
     "layouts": {
@@ -339,8 +335,7 @@
       "7": {"x":0,"y":4,"w":12,"h":6},
       "8": {"x":12,"y":4,"w":12,"h":6},
       "9": {"x":0,"y":10,"w":24,"h":1},
-      "10": {"x":0,"y":11,"w":16,"h":5},
-      "11": {"x":16,"y":11,"w":8,"h":5}
+      "10": {"x":0,"y":11,"w":24,"h":5}
     }
   }
 }

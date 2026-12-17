@@ -163,12 +163,20 @@ const TYPES = {
   "page-level": { budget: [14, 28], banned: ["gauge"] },
 };
 
+// Organizational markdown: headings, rules, and lines or list items made only of links
+const LINK = String.raw`\[[^\]]+\]\([^)]*\)`;
+const ORG_LINE = new RegExp(String.raw`^(|#{1,6} .+|-{3,}|([-*] )?${LINK}(\s*[·|]?\s*${LINK})*)$`);
+
 export function lint(spec) {
   const type = spec.mockup?.type, rule = TYPES[type], w = [];
   if (!rule) return w;
   const c = spec.content, data = Object.entries(c.tiles).filter(([, t]) => t.type === "data");
   const [lo, hi] = rule.budget;
   if (data.length < lo || data.length > hi) w.push(`${data.length} data tiles; ${type === "executive" ? "an" : "a"} ${type} dashboard has ${lo}-${hi}`);
+  for (const [id, t] of Object.entries(c.tiles)) {
+    const prose = t.type === "markdown" && String(t.content ?? "").split("\n").find((l) => !ORG_LINE.test(l.trim()));
+    if (prose) w.push(`tile ${id}: markdown holds content ("${prose.trim().slice(0, 40)}"); markdown only heads sections or links to other dashboards, and every number or finding is a data tile`);
+  }
   const top = Math.min(...data.map(([id]) => c.layouts[id].y));
   if (!data.some(([id, t]) => c.layouts[id].y === top && t.visualization === "singleValue")) w.push(`the first row of data tiles has no singleValue headline numbers`);
   for (const [id, t] of data) {
@@ -719,8 +727,6 @@ export function render(spec) {
     return `<section class="tile${fill ? " filled" : ""}" style="${pos}${fill ? `;background:${fill}` : ""}" data-tile="${esc(id)}">${head ? `<header><h3>${esc(t.title ?? "")}</h3>${t.description ? `<span class="info" title="${esc(t.description)}">${ICON.info}</span>` : ""}${t.timeframe?.tileTimeframeEnabled ? `<span class="ttf">${ICON.clock}${esc(tf.label)}</span>` : ""}</header>` : ""}
       <div class="body${head ? "" : " nohead"}" style="height:${H}px">${body(t, rows, W, H, tf)}</div></section>`;
   }).join("\n");
-  const notes = ids.filter((id) => c.tiles[id].mock).map((id) => { const t = c.tiles[id], L = c.layouts[id];
-    return `<tr><td>${esc(t.title ?? `Tile ${id}`)}</td><td><code>${t.visualization}</code></td><td>x${L.x} y${L.y} · ${L.w}×${L.h}</td><td>${esc(t.mock.data)}</td><td>${esc(t.mock.notes ?? "")}</td></tr>`; }).join("");
   const vars = (c.variables ?? []).filter((v) => v.visible !== false).map((v) => { const d = [v.defaultValue ?? (v.type === "csv" ? String(v.input ?? "").split(",")[0] : "")].flat();
     return `<label class="var"><span>${esc(v.key)}</span><button class="btn outline">${esc(d[0] ?? "")}${d.length > 1 ? `<span class="more">+${d.length - 1}</span>` : ""}${ICON.chev}</button></label>`; }).join("");
   const css = readFileSync(new URL("../assets/strato.css", import.meta.url), "utf8") + FONTS;
@@ -744,7 +750,6 @@ body{margin:0;overflow-x:auto;font-family:var(--dt-typography-text-base-default-
 .group{display:inline-flex;border-radius:var(--dt-borders-radius-field-default);box-shadow:inset 0 0 0 1px var(--bd)}.group .btn{border-radius:0}.group .btn+.btn{box-shadow:inset 1px 0 0 var(--bd)}
 .group .btn:first-child{border-radius:var(--dt-borders-radius-field-default) 0 0 var(--dt-borders-radius-field-default)}.group .btn:last-child{border-radius:0 var(--dt-borders-radius-field-default) var(--dt-borders-radius-field-default) 0}
 .ico{display:inline-flex;color:var(--tx2);padding:0 4px}
-.mock{font-size:12px;font-weight:500;color:var(--primary);background:var(--dt-colors-background-container-primary-default);border-radius:var(--dt-borders-radius-field-default);padding:2px 8px;margin-left:4px}
 .var{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500}.var .btn{padding:0 8px 0 12px}
 svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:inline-block;flex:none}
 .dash{display:grid;grid-template-columns:repeat(${COLS},${COLW}px);grid-auto-rows:${ROW}px;gap:${GAP}px;padding-bottom:24px}
@@ -780,14 +785,11 @@ table.data th,table.data td{border-bottom:1px solid var(--grid);white-space:nowr
 .cellbar{display:inline-block;width:60px;height:6px;margin-right:8px;background:var(--dt-colors-background-field-neutral-emphasized);border-radius:2px;vertical-align:middle}.cellbar i{display:block;height:100%;background:var(--dt-colors-charts-categorical-color-07-default);border-radius:2px}
 dl.rec{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 12px;font-size:12px}dl.rec dt{color:var(--tx2)}dl.rec dd{margin:0}
 pre.raw{margin:0;font-family:var(--dt-typography-code-small-default-family);font-size:12px}
-.spec{padding:8px 0 0;border-top:1px dashed var(--bd)}.spec h2{font-size:16px;font-weight:600;margin:16px 0 4px}.spec p{margin:0 0 12px;color:var(--tx2)}
-.spec table{width:100%;border-collapse:collapse;font-size:13px;background:var(--tile);border-radius:var(--dt-borders-radius-container-default);overflow:hidden}
-.spec th,.spec td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--grid);vertical-align:top}.spec th{color:var(--tx2);font-weight:500}
 code{font-family:var(--dt-typography-code-small-default-family);font-size:12px}
 </style></head><body><div class="wrap">
 <header class="frame">
 <div class="row"><button class="btn icon side">${ICON.chevR}</button><button class="btn title">${esc(spec.name)}${ICON.chev}</button><span class="ico" title="Saved">${ICON.cloud}</span>
-<span class="group"><button class="btn">${ICON.lock}Share</button><button class="btn icon">${ICON.chev}</button></span><span class="mock">Mockup · sample data</span><span class="sp"></span>
+<span class="group"><button class="btn">${ICON.lock}Share</button><button class="btn icon">${ICON.chev}</button></span><span class="sp"></span>
 <button class="btn icon outline" title="Add">${ICON.plus}</button><button class="btn outline" title="Segments">${ICON.cube}${ICON.chev}</button>
 <span class="group"><button class="btn">${ICON.clock}${esc(dashTf.label)}${ICON.chev}</button><button class="btn icon">${ICON.chevL}</button><button class="btn icon">${ICON.chevR}</button></span>
 <span class="group"><button class="btn">${ICON.auto}Off${ICON.chev}</button><button class="btn icon" title="Refresh">${ICON.refresh}</button></span>
@@ -798,8 +800,6 @@ ${vars ? `<div class="row vars"><button class="btn" title="Filters">${ICON.filte
 <main class="dash">
 ${tiles}
 </main>
-<section class="spec"><h2>Mockup notes</h2>${spec.mockup?.description ? `<p>${esc(spec.mockup.description)}</p>` : ""}
-<table><thead><tr><th>Tile</th><th>Visualization</th><th>Layout</th><th>Real query returns</th><th>Notes</th></tr></thead><tbody>${notes}</tbody></table></section>
 </div></body></html>`;
 }
 

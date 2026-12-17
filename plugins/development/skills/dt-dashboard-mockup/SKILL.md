@@ -5,7 +5,7 @@ description: Use when someone wants to see what a Dynatrace frontend dashboard (
 
 # Dynatrace dashboard mockup
 
-The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `variables`, `settings`, with every tile using a real `visualization` and real `visualizationSettings`. The one addition is a `mock` block on each data tile. It holds sample result records in place of the query, plus `data`, a brief for the real query. Rendering it gives `<slug>.html`: the mockup, drawn from those settings and records in the Gen3 look (dark by default; the toolbar, variable row and 24-column grid). Colours, surfaces and type come from the Strato tokens in `assets/strato.css`, and the DT Flow font from `assets/fonts/` is embedded under the family name those tokens use (`DynatraceFlow`).
+The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `variables`, `settings`, with every tile using a real `visualization` and real `visualizationSettings`. The one addition is a `mock` block on each data tile. It holds sample result records in place of the query, plus `data`, a brief for the real query. Rendering it gives `<slug>.html`: the dashboard alone, nothing a real dashboard couldn't show, drawn from those settings and records in the Gen3 look (dark by default; the toolbar, variable row and 24-column grid). Colours, surfaces and type come from the Strato tokens in `assets/strato.css`, and the DT Flow font from `assets/fonts/` is embedded under the family name those tokens use (`DynatraceFlow`).
 
 **No invented options.** Every settings path, enum value and tile field is checked against `assets/options.json`, the options set on 822 live dashboards across three tenants. A path or value that no live dashboard uses fails the render. So does a field reference (such as `recordField`, `hiddenColumns` or `dataMappings.value`) that names a field missing from the records, and so does a record shape the visualization can't draw.
 
@@ -26,7 +26,7 @@ The spec **is a real Gen3 dashboard document**: `content.tiles`, `layouts`, `var
 - **Sizes:** KPI 4–6 × 3–4 (a sparkline needs 4). Trends 12–24 × 6–8. Breakdowns 8–12 × 6–8. Tables 12–24 × 7 or more. Rows add up to 24, and tiles never overlap.
 - **Records are the real result shape:** the fields and types the real query would return (`summarize … by:{…}` gives one record per group; `timeseries`/`makeTimeseries` gives `interval` plus arrays). Use plausible values with real-looking names (LCP 1.5–4 s, error rates 0.1–5%), and the user's own app, service and page names when given.
 - **Units** come only from `unitsOverrides`. Good/warning/critical colours come from `thresholds` or colour rules; a palette (`colorPalette`) shades by magnitude.
-- **`mock.data`** says what the real query returns and from where, in one line. **`mock.notes`** holds thresholds, drill-downs and caveats.
+- **`mock.data`** says what the real query returns and from where, in one line. **`mock.notes`** holds thresholds and caveats for you and the export; they are never drawn. Tell the user what matters in your reply, not in a tile.
 
 ## Spec format
 

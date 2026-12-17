@@ -36,6 +36,9 @@ const warn = lint({ ...structuredClone(example), mockup: { type: "executive" } }
 for (const want of [/^13 data tiles; an executive dashboard has 4-10/, /tile 3 .*gauge doesn't belong/, /tile 15 .*heatmap doesn't belong/])
   assert.ok(warn.some((w) => want.test(w)), `expected ${want} in:\n${warn.join("\n")}`);
 assert.match(html, /100%/, "relative barChart draws a 0-100% axis");
+assert.ok(!/Mockup notes/.test(html), "the page shows only what a dashboard can");
+const prose = structuredClone(example); prose.content.tiles["0"].content = "### Right now\n\n- [Errors](#): what users hit most";
+assert.ok(lint(prose).some((w) => /tile 0: markdown holds content/.test(w)));
 
 // the shipped examples follow their own type's rules exactly
 const dir = new URL("../assets/examples/", import.meta.url);

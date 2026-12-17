@@ -6,6 +6,7 @@ Skeletons list rows top to bottom: `viz what [w×h]`, `×3` after the size means
 
 **Everywhere:**
 - The first row of data tiles is a band of `singleValue` headline numbers. Put the most important number top-left.
+- Every tile is a data tile or organizational markdown: section headings, or link-only lines to other dashboards. Findings, advice and numbers in markdown go stale; the render warns about them.
 - Head sections with `### Heading` markdown tiles (`h: 1`): `w: 24`, or two `w: 12` headings over a 12+12 pair.
 - Headline `singleValue` tiles are 3 rows high without a sparkline and 4 with one (the sparkline needs the height).
 - Pair charts 12+12 or 16+8. Put a number beside its trend.
@@ -22,12 +23,12 @@ The render prints `Warning:` lines when a spec breaks its type's rules (budget, 
 - **Sections:** 1. Headline numbers, pairing business with experience (conversion, orders or revenue, sessions, Core Web Vitals pass rate, availability, users hit by errors), each against a target. 2. Trends of the same numbers over weeks. 3. One comparison (by device, region or journey step). 4. Optional markdown with drill-down links.
 - **Use:** `singleValue` with thresholds (`colorThresholdTarget: "background"` sparingly) and trend, `meterBar`, `lineChart`, sorted `categoricalBarChart`.
 - **Banned:** `gauge`, `histogram`, `heatmap`, `scatterplot`, `honeycomb`, and tables over 10 rows.
-- **Timeframe:** `now()-30d`, with trends at daily or weekly intervals. **Variables:** none.
+- **Timeframe:** `now()-30d`, with trends at daily or weekly intervals. **Variables:** none, or one frontend picker when one dashboard serves several apps.
 - **Skeleton:**
 ```
 singleValue ×4–6 [4×3 or 6×3]
 lineChart business trend [12×6] | lineChart experience trend, threshold band [12×6]
-categoricalBarChart comparison [16×5] | markdown "Drill down" links [8×5]
+categoricalBarChart comparison [24×5]
 ```
 
 ## devops
