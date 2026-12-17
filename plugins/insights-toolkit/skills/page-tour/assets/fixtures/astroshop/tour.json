@@ -1,0 +1,402 @@
+{
+  "lcp": {
+    "url": "Banner.png"
+  },
+  "beats": [
+    {
+      "kind": "intro",
+      "dur": 3.5,
+      "chapter": "Intro",
+      "kicker": "Guided tour · Astroshop · one real page load",
+      "title": "What holds back the main image on `/`?",
+      "body": "One load picked at the page's LCP p75 (1.00 s), replayed request by request. Safari 17 · macOS desktop · 2 Dec 2026."
+    },
+    {
+      "kind": "replay",
+      "dur": 6,
+      "chapter": "Replay",
+      "title": "The load, replayed",
+      "body": "**42 requests** in 1.99 s. Something is on screen at **244 ms**, but the main image (LCP) paints only at **1.00 s**.",
+      "markers": [
+        "FCP",
+        "LCP"
+      ],
+      "stat": {
+        "value": 1004,
+        "unit": "ms",
+        "label": "LCP in this load · good is ≤ 2.5 s",
+        "tone": "good"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 5,
+      "chapter": "Server",
+      "where": {
+        "type": "navigation"
+      },
+      "window": [
+        0,
+        520
+      ],
+      "markers": [
+        "TTFB"
+      ],
+      "title": "The server answers fast",
+      "body": "First byte after **43 ms**. Across every load TTFB is **92.5 ms** at p75, far inside the 800 ms good threshold.",
+      "stat": {
+        "value": 92.51,
+        "unit": "ms",
+        "label": "TTFB p75 · all 142,457 loads",
+        "tone": "good"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 5.5,
+      "chapter": "Third party",
+      "where": {
+        "url": "fonts.googleapis.com/css2",
+        "type": "link",
+        "first": true
+      },
+      "window": [
+        0,
+        520
+      ],
+      "tag": [
+        "Third party",
+        "Render-blocking"
+      ],
+      "tagTone": "critical",
+      "title": "A third party blocks rendering",
+      "body": "Google Fonts CSS must load before anything paints. It blocks on **every** request, on **77%** of loads. Quick here (43 ms), but it sits on every visit's critical path.",
+      "stat": {
+        "value": 77,
+        "unit": "%",
+        "label": "of loads wait on `fonts.googleapis.com`",
+        "tone": "warning"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 5.5,
+      "chapter": "JavaScript",
+      "where": {
+        "url": "/_next/static/",
+        "type": "script",
+        "startBefore": 500
+      },
+      "window": [
+        0,
+        520
+      ],
+      "tag": "duration",
+      "title": "Then the app's JavaScript",
+      "body": "**Nine Next.js bundles** (172 KB) load in parallel; the last lands at **442 ms**. The main image hasn't been requested yet: this code has to run and ask for it.",
+      "stat": {
+        "value": 442,
+        "unit": "ms",
+        "label": "until the last bundle arrives (this load)"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 6.5,
+      "chapter": "Images",
+      "where": {
+        "url": "/api/images/"
+      },
+      "isolate": true,
+      "window": [
+        380,
+        1650
+      ],
+      "tag": "size",
+      "callout": {
+        "where": {
+          "url": "Banner.png"
+        },
+        "text": "`Banner.png`, 354 KB: likely the LCP image. The LCP element is 417,880 px², banner-sized, not a product card."
+      },
+      "title": "Images arrive by script, not by HTML",
+      "body": "The code fetches **11 images (1.83 MB)** with `fetch()`, starting at **480 ms**. The browser can't discover or prioritise images it never saw in the HTML.",
+      "stat": {
+        "value": 480,
+        "unit": "ms",
+        "label": "first image requested (this load)",
+        "tone": "warning"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 6,
+      "chapter": "Main thread",
+      "where": {
+        "url": "Banner.png"
+      },
+      "isolate": true,
+      "window": [
+        500,
+        1100
+      ],
+      "longtasks": true,
+      "markers": [
+        "LCP"
+      ],
+      "spans": [
+        {
+          "from": 817,
+          "to": 925,
+          "label": "Long task · 108 ms"
+        }
+      ],
+      "callout": {
+        "where": {
+          "url": "Banner.png"
+        },
+        "text": "Downloaded at 865 ms, painted at 1.00 s"
+      },
+      "title": "The browser is busy when the image is ready",
+      "body": "A **108 ms** long task runs from 817 ms, across the moment the banner finishes downloading. Long tasks hit **100% of loads**: 6 per load at p75.",
+      "stat": {
+        "value": 100,
+        "unit": "%",
+        "label": "of loads have long tasks",
+        "tone": "critical"
+      }
+    },
+    {
+      "kind": "whatif",
+      "id": "split",
+      "label": "Break up the long task",
+      "dur": 7,
+      "chapter": "Opportunity: long task",
+      "where": {
+        "url": "Banner.png"
+      },
+      "isolate": true,
+      "window": [
+        500,
+        1100
+      ],
+      "longtasks": true,
+      "markers": [
+        "LCP"
+      ],
+      "model": {
+        "splitLongTasks": true
+      },
+      "spans": [
+        {
+          "from": "est",
+          "to": "lcp",
+          "label": "≈ {saved} sooner",
+          "tone": "good",
+          "at": 2.8
+        }
+      ],
+      "title": "Opportunity: break up the long task",
+      "body": "Split into chunks under 50 ms, the browser could paint the banner soon after it lands at **865 ms**. A small win here: LCP ≈ **{est}**.",
+      "note": "Model from this load: the banner paints right after its download, plus the {resid} of paint work that follows the long task today.",
+      "stat": {
+        "value": "est",
+        "label": "estimated LCP · was 1.00 s",
+        "tone": "good"
+      }
+    },
+    {
+      "kind": "focus",
+      "dur": 6,
+      "chapter": "LCP breakdown",
+      "where": [
+        {
+          "type": "navigation"
+        },
+        {
+          "url": "fonts.googleapis.com/css2",
+          "type": "link",
+          "first": true
+        },
+        {
+          "url": "_app-"
+        },
+        {
+          "url": "Banner.png"
+        }
+      ],
+      "isolate": true,
+      "window": [
+        0,
+        1100
+      ],
+      "markers": [
+        "TTFB",
+        "LCP"
+      ],
+      "spans": [
+        {
+          "from": 43,
+          "to": 1004,
+          "label": "Element render delay · 961 ms"
+        }
+      ],
+      "title": "Where the 1.00 s goes",
+      "body": "After the server's 43 ms, everything until the paint is **render delay**: 961 ms here, **919 ms at p75** across all loads. A `blob:` image hides how much of that is download.",
+      "stat": {
+        "value": 919,
+        "unit": "ms",
+        "label": "LCP render delay p75 · all loads",
+        "tone": "warning"
+      }
+    },
+    {
+      "kind": "whatif",
+      "id": "html",
+      "label": "Banner in the HTML",
+      "dur": 8.5,
+      "chapter": "Opportunity: banner in HTML",
+      "where": [
+        {
+          "type": "navigation"
+        },
+        {
+          "url": "fonts.googleapis.com/css2",
+          "type": "link",
+          "first": true
+        },
+        {
+          "url": "_app-"
+        },
+        {
+          "url": "Banner.png"
+        }
+      ],
+      "isolate": true,
+      "window": [
+        0,
+        1100
+      ],
+      "markers": [
+        "LCP"
+      ],
+      "model": {
+        "start": 50
+      },
+      "spans": [
+        {
+          "from": "est",
+          "to": "lcp",
+          "label": "≈ {saved} sooner ({savedPct})",
+          "tone": "good",
+          "at": 2.8
+        }
+      ],
+      "title": "Opportunity: put the banner in the HTML",
+      "body": "As an `<img fetchpriority=\"high\">` in the server's HTML, the browser asks for the banner at **50 ms**, alongside the first CSS and JS, instead of at 546 ms. LCP ≈ **{est}**.",
+      "note": "Model from this load: the request moves to 50 ms; its 319 ms response and the {resid} of paint work stay the same.",
+      "stat": {
+        "value": "est",
+        "label": "estimated LCP · was 1.00 s",
+        "tone": "good"
+      }
+    },
+    {
+      "kind": "whatif",
+      "id": "api",
+      "label": "Faster image API",
+      "dur": 8.5,
+      "chapter": "Opportunity: image API",
+      "where": [
+        {
+          "type": "navigation"
+        },
+        {
+          "url": "Banner.png"
+        }
+      ],
+      "isolate": true,
+      "window": [
+        0,
+        1100
+      ],
+      "markers": [
+        "TTFB",
+        "LCP"
+      ],
+      "model": {
+        "firstByte": "document"
+      },
+      "spans": [
+        {
+          "from": "est",
+          "to": "lcp",
+          "label": "≈ {saved} sooner ({savedPct})",
+          "tone": "good",
+          "at": 2.8
+        }
+      ],
+      "title": "Opportunity: a faster image API",
+      "body": "Of the banner's 319 ms, **309 ms is waiting** for `/api/images/` to answer; the download itself takes 8 ms. Answering as fast as the page's HTML (43 ms) brings LCP to ≈ **{est}**.",
+      "note": "Model from this load: the banner's wait for its first byte drops to the HTML's 43 ms; start time, download and paint work stay the same.",
+      "stat": {
+        "value": "est",
+        "label": "estimated LCP · was 1.00 s",
+        "tone": "good"
+      }
+    },
+    {
+      "kind": "compare",
+      "dur": 8.5,
+      "chapter": "Compare opportunities",
+      "where": [
+        {
+          "type": "navigation"
+        },
+        {
+          "url": "Banner.png"
+        }
+      ],
+      "isolate": true,
+      "window": [
+        0,
+        1100
+      ],
+      "combos": [
+        {
+          "id": "both",
+          "label": "Banner in HTML + faster API",
+          "of": [
+            "html",
+            "api"
+          ]
+        }
+      ],
+      "scenarios": [
+        "today",
+        "split",
+        "api",
+        "html",
+        "both"
+      ],
+      "title": "Where the image starts matters most",
+      "body": "Breaking up the long task saves ≈ **{saved:split}**. Starting the banner early saves ≈ **{saved:html}**; with a faster image API as well, LCP lands near **{est:both}**.",
+      "note": "Each estimate comes from this one load and keeps today's {resid} of paint work: a direction, not a promise."
+    },
+    {
+      "kind": "outro",
+      "dur": 7.5,
+      "chapter": "Summary",
+      "kicker": "What holds the page back",
+      "title": "Five findings",
+      "points": [
+        "**The main image is requested late**, by script after the bundles. In the HTML it could paint near {est:html}.",
+        "**The image API is slow to answer**: 309 ms of the banner's 319 ms is waiting. Faster, LCP ≈ {est:api}.",
+        "**Render delay is the LCP story**: 919 ms at p75, after a 92.5 ms server response.",
+        "**The main thread is busy** on every load. Breaking up the task here helps a little (≈ {saved:split}).",
+        "**Google Fonts blocks the first paint** on 77% of loads."
+      ],
+      "body": "The numbers and analyst notes are on the Findings & metrics tab."
+    }
+  ]
+}

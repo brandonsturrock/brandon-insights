@@ -1,11 +1,11 @@
 ---
 name: user-journeys
-description: Generate a self-contained interactive HTML Sankey diagram from completed Dynatrace RUM session paths. Use when the user asks to visualize user journeys, session paths, or navigation flows from Dynatrace. Requires dtctl with user.events read access.
+description: Generate a self-contained interactive HTML report of how users move through a Dynatrace RUM frontend (area-to-area movement, common patterns, session flow) or of drop-off through chosen funnel steps. Use when the user asks how users move through an app, to visualize user journeys, session paths, or navigation flows from Dynatrace. Requires dtctl with user.events read access.
 ---
 
-# Sankey HTML — Session Path Analysis
+# User Journeys
 
-Generate a self-contained interactive HTML Sankey diagram from Dynatrace RUM session data.
+Generate a self-contained interactive HTML report from Dynatrace RUM session paths. The run is unattended after the inputs below: never stop to ask the user to review page grouping.
 
 **Prerequisites:** dtctl with a configured context. Missing dependencies: run `/tools:setup` (or `/setup` if installed standalone) and stop.
 
@@ -23,9 +23,9 @@ Collect before starting:
 
 1. **App name** — picked interactively in Step 1
 2. **Time range** — picked interactively in Step 0b (default: yesterday's 12–2 PM Eastern peak window)
-3. **Mode** — picked interactively in Step 1b (Common User Journeys or Pick a Journey)
+3. **Mode** — picked interactively in Step 1b (How users move or Pick a Journey)
 4. **Output path** — default: `~/Downloads/session-sankey-<appname>-<date>.html`
-5. **Max depth** — Common User Journeys only, default: 6 steps. Accept 3–10. The HTML also lets the viewer change steps (3–10) and pages per step (3–15) live.
+5. **Max depth** — How users move only, default: 6 steps. Accept 3–10. The HTML also lets the viewer change steps (3–10) and pages per step (3–15) live.
 
 ## Steps
 
@@ -118,10 +118,10 @@ Use `AskUserQuestion`:
 > "Which visualization mode?"
 
 Options:
-- **Common User Journeys** — shows all session paths as a Sankey, top routes surfaced automatically
+- **How users move** — groups pages into areas and shows where users go next from each area, the common movement patterns, and a session flow
 - **Pick a Journey** — define up to 8 specific steps; shows funnel dropout at each transition
 
-If **Common User Journeys** → skip to Step 2.
+If **How users move** → skip to Step 2.
 If **Pick a Journey** → continue to Step 1c.
 
 ### Step 1c — Collect journey steps (Pick a Journey only)
@@ -165,18 +165,48 @@ dtctl query "fetch user.events, from: TF_FROM, to: TF_TO | filter frontend.name 
 
 `collectArray` order is not guaranteed, so the builder sorts each session's views by timestamp. Because the result is aggregated first, `--max-result-records 50000` caps session rows rather than individual user actions. When the cap is hit, the builder reports `"capped": true` and the HTML shows a partial-sample warning. Suggest a shorter window if the user needs full coverage.
 
-Then go to Step 3 (Common User Journeys) or Step 3b (Pick a Journey).
+Then go to Step 3 (How users move) or Step 3b (Pick a Journey).
 
-### Step 3 — Generate the HTML file (Common User Journeys)
+### Step 3 — Group pages into areas (How users move)
 
 _Skip this step if mode is Pick a Journey — go to Step 3b._
 
-Replace `SKILL_ROOT` with the absolute path to this skill's directory (the folder containing `scripts/` and `assets/`), `APP_NAME` with the selected app name, `MAX_DEPTH` with the chosen max depth (default 6), and `OUTPUT_PATH` with the output file path.
+Replace `SKILL_ROOT` with the absolute path to this skill's directory (the folder containing `scripts/` and `assets/`).
+
+```bash
+rm -f /tmp/uj_areas.json
+node SKILL_ROOT/scripts/build-sankey.mjs --mode common --records /tmp/uj_sessions.json --app "APP_NAME" --preview-areas
+```
+
+This prints the automatic areas: each with its `label`, `keys`, share of page views and busiest pages. They come from the URL tree, so they are often right in shape and wrong in name. Do not ask the user about them. Judge them yourself and write `/tmp/uj_areas.json` when any of these hold:
+
+- **A label a customer would not recognise** (`Common`, `Content`, a brand slug): rename it by key. Name the area for what its pages are, from the busiest pages listed.
+- **An area mixes unrelated sections** (usually the remainder of a split, holding a home page plus cart, login, search…), or **a business flow is buried** in one (cart, checkout, confirmation): move those pages out with a rule.
+- **`Other` holds over 10% of page views** (view names that are not URLs, like `Checkout Page`): write rules that place them.
+
+Group pages by what they are, never by an assumed journey. Do not create areas to tell a story the data has not shown.
+
+```json
+{
+  "labels": { "/content/site": "Home and info", "/content/site/common": "Game lobby" },
+  "rules": [ { "area": "Buy tickets", "match": "/(cart|checkout|confirmation)\\.html$" } ]
+}
+```
+
+- `labels` renames an automatic area by one of its `keys`. Two keys with the same label merge.
+- `rules` are regexes tested against the page names exactly as the preview lists them (IDs already grouped, e.g. `/product/{id}`), first match wins. A matching page leaves its automatic area. A rule area can share a label with a renamed automatic area to merge them.
+
+Rerun `--preview-areas` with `--areas /tmp/uj_areas.json` to check the result. Every rule is printed in the report, so readers can see how pages were grouped. If no condition holds, skip the file.
+
+### Step 3a — Generate the HTML file (How users move)
+
+Replace `APP_NAME` with the selected app name, `MAX_DEPTH` with the chosen max depth (default 6), and `OUTPUT_PATH` with the output file path. Drop `--areas` if you wrote no file.
 
 ```bash
 node SKILL_ROOT/scripts/build-sankey.mjs \
   --mode common \
   --records /tmp/uj_sessions.json \
+  --areas /tmp/uj_areas.json \
   --app "APP_NAME" \
   --max-depth MAX_DEPTH \
   --time-range "TIME_RANGE_LABEL" \
@@ -184,7 +214,7 @@ node SKILL_ROOT/scripts/build-sankey.mjs \
   --out OUTPUT_PATH
 ```
 
-URL-like view names are grouped by default: query strings, fragments and trailing slashes are dropped, and ID-like path segments (numbers, UUIDs, long hex or tokens, 4+ digit runs) become `{id}`, so `/product/123` and `/product/456` are one page. Add `--raw-views` only if the user wants exact view names. `--top N` (3–15, default 6) sets the starting pages per step.
+URL-like view names are grouped by default: query strings, fragments and trailing slashes are dropped, and ID-like path segments (numbers, UUIDs, long hex or tokens, 4+ digit runs) become `{id}`, so `/product/123` and `/product/456` are one page. Add `--raw-views` only if the user wants exact view names. `--top N` (3–15, default 6) sets the starting pages per step in the page-level flow.
 
 The script downloads and caches d3 libs to `/tmp/brandon-insights-d3/` on first run, then prints a JSON summary of what was included. Template source: `assets/sankey.html.tmpl`; graph logic: `assets/sankey-core.js`.
 
@@ -211,7 +241,8 @@ If the summary lists `missingSteps`, tell the user those views never appeared in
 
 Use the builder's JSON summary. Do not compute these numbers yourself. Tell the user:
 - Path to the generated HTML file (`out`)
-- Mode used (Common User Journeys or Pick a Journey, and `funnelMatch` for journeys)
+- Mode used (How users move or Pick a Journey, and `funnelMatch` for journeys)
+- How users move: the areas (`areas`), sessions that moved between areas (`multiAreaSessions`), and `top10PatternCoverage`. Say whether you adjusted the automatic areas, and how
 - Sessions included (`sessions`, out of `ELIGIBLE_SESSIONS`). For Pick a Journey also give `enteredFunnel` and `reachedPerStep`
 - Navigations (`navigations`) and average per session (`avgNavigations`)
 - Distinct pages (`distinct`, and `distinctRaw` before ID grouping if they differ)

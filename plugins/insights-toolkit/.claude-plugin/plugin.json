@@ -1,0 +1,5 @@
+{
+  "name": "insights-toolkit",
+  "description": "Customer-facing Dynatrace RUM reviews and page tours, published to Dynatrace Pages",
+  "version": "0.1.0"
+}

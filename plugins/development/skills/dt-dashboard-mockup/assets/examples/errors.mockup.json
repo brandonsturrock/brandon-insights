@@ -1,0 +1,371 @@
+{
+  "name": "Ridewise errors and crashes",
+  "mockup": {
+    "type": "errors",
+    "description": "For web and mobile developers and release managers: what is failing, for how many users, since when, and did 5.12.0 make it worse?",
+    "theme": "dark"
+  },
+  "content": {
+    "version": 21,
+    "settings": {"defaultTimeframe":{"enabled":true,"value":{"from":"now()-24h","to":"now()"}}},
+    "variables": [
+      {
+        "key": "Frontend",
+        "type": "csv",
+        "input": "ridewise-web,ridewise-android,ridewise-ios",
+        "multiple": true,
+        "defaultValue": ["ridewise-web","ridewise-android","ridewise-ios"],
+        "visible": true,
+        "editable": true,
+        "version": 2
+      },
+      {
+        "key": "Version",
+        "type": "csv",
+        "input": "5.12.0,5.11.2,5.11.1,5.10.4",
+        "multiple": true,
+        "defaultValue": ["5.12.0","5.11.2","5.11.1","5.10.4"],
+        "visible": true,
+        "editable": true,
+        "version": 2
+      },
+      {
+        "key": "ErrorType",
+        "type": "csv",
+        "input": "Exception,Request,CSP,Crash,ANR",
+        "multiple": true,
+        "defaultValue": ["Exception","Request","CSP","Crash","ANR"],
+        "visible": true,
+        "editable": true,
+        "version": 2
+      }
+    ],
+    "tiles": {
+      "0": {
+        "type": "data",
+        "title": "Error rate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField":"error_rate","label":"of 184.2k sessions had an error","trend":{"isVisible":true,"isInverseTrend":true}},
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "error_rate",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"},"comparator":"≥","label":"","value":0},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":1},
+                {"id":2,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":3}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {
+              "identifier": "error_rate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "mock": {
+          "data": "user.sessions for $Frontend: share with error.count > 0, %, plus an hourly array; denominator = all real_user sessions",
+          "notes": "Warning ≥ 1%, critical ≥ 3%",
+          "records": [{"error_rate":2.1,"interval":"1h","trend":{"gen":{"base":1.8,"noise":0.08,"trend":0.3,"decimals":2}}}]
+        }
+      },
+      "1": {
+        "type": "data",
+        "title": "Sessions affected",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField":"sessions","label":"Sessions with at least one error","trend":{"isVisible":true,"isInverseTrend":true}}
+        },
+        "mock": {
+          "data": "countDistinct(dt.rum.session.id) over user.events where characteristics.has_error or has_failed_request, plus an hourly array",
+          "records": [{"sessions":3870,"interval":"1h","trend":{"gen":{"base":140,"noise":0.15,"trend":0.3}}}]
+        }
+      },
+      "2": {
+        "type": "data",
+        "title": "Crash-free sessions (mobile)",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "singleValue": {"recordField":"crash_free","label":"Target 99.9%","colorThresholdTarget":"value","trend":{"isVisible":true}},
+          "thresholds": [
+            {
+              "id": 0,
+              "field": "crash_free",
+              "title": "",
+              "isEnabled": true,
+              "rules": [
+                {"id":0,"color":{"Default":"var(--dt-colors-charts-status-critical-default, #c4233b)"},"comparator":"≥","label":"","value":0},
+                {"id":1,"color":{"Default":"var(--dt-colors-charts-status-warning-default, #eca440)"},"comparator":"≥","label":"","value":99},
+                {"id":2,"color":{"Default":"var(--dt-colors-charts-status-ideal-default, #2f6863)"},"comparator":"≥","label":"","value":99.9}
+              ]
+            }
+          ],
+          "unitsOverrides": [
+            {
+              "identifier": "crash_free",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "mock": {
+          "data": "Mobile user.sessions: share with no user.events where characteristics.has_crash, derived per dt.rum.session.id, %",
+          "notes": "No crash-free field exists; derived per session. Target 99.9%, critical < 99%",
+          "records": [{"crash_free":99.62,"interval":"1h","trend":{"gen":{"base":99.8,"noise":0.0005,"trend":-0.003,"decimals":2}}}]
+        }
+      },
+      "3": {
+        "type": "data",
+        "title": "New error groups",
+        "visualization": "singleValue",
+        "visualizationSettings": {"singleValue":{"recordField":"new_groups","label":"First seen in the last 24 h"}},
+        "mock": {
+          "data": "Count of error.id whose first occurrence (min start_time over 30 days) falls in the timeframe",
+          "notes": "Drill down to the Error Inspector filtered to new groups",
+          "records": [{"new_groups":7}]
+        }
+      },
+      "4": {"type":"markdown","content":"### Trend"},
+      "5": {
+        "type": "data",
+        "title": "Errors by type",
+        "visualization": "barChart",
+        "visualizationSettings": {"chartSettings":{"legend":{"position":"bottom"},"colorPalette":"categorical"}},
+        "mock": {
+          "data": "user.events per hour, kind from flags: has_crash, has_anr, has_failed_request, else error.type (exception, CSP)",
+          "notes": "Kept separate on purpose; crash growth starts with the 5.12.0 rollout",
+          "records": [
+            {"interval":"1h","type":"Exceptions","errors":{"gen":{"base":520,"noise":0.12,"trend":0.15}}},
+            {"interval":"1h","type":"Request errors","errors":{"gen":{"base":310,"noise":0.2,"spike":{"at":0.4,"x":2.5}}}},
+            {"interval":"1h","type":"CSP violations","errors":{"gen":{"base":60,"noise":0.25}}},
+            {"interval":"1h","type":"Crashes","errors":{"gen":{"base":12,"noise":0.3,"trend":1.2}}},
+            {"interval":"1h","type":"ANRs","errors":{"gen":{"base":7,"noise":0.3}}}
+          ]
+        }
+      },
+      "6": {
+        "type": "data",
+        "title": "Error rate by browser (web)",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [
+            {
+              "identifier": "error_rate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 1,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "mock": {
+          "data": "ridewise-web user.sessions by browser.name: share with error.count > 0, %, sorted",
+          "records": [
+            {"browser":"Safari","error_rate":3.4},
+            {"browser":"Samsung Internet","error_rate":2.9},
+            {"browser":"Firefox","error_rate":1.8},
+            {"browser":"Chrome","error_rate":1.5},
+            {"browser":"Edge","error_rate":1.2}
+          ]
+        }
+      },
+      "7": {"type":"markdown","content":"### Where"},
+      "8": {
+        "type": "data",
+        "title": "Sessions with errors by page or view",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {"chartSettings":{"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}}},
+        "mock": {
+          "data": "countDistinct(dt.rum.session.id) of error events by page.name (web) or view.name (mobile), top 6",
+          "records": [
+            {"page":"/checkout/payment","sessions":1120},
+            {"page":"BookingScreen","sessions":860},
+            {"page":"/ride/book","sessions":540},
+            {"page":"RideTrackingScreen","sessions":470},
+            {"page":"/account/wallet","sessions":310},
+            {"page":"/search","sessions":190}
+          ]
+        }
+      },
+      "9": {
+        "type": "data",
+        "title": "Crash rate by app version (mobile)",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "chartSettings": {"categoricalBarChartSettings":{"layout":"horizontal","isValueLabelVisible":true}},
+          "unitsOverrides": [
+            {
+              "identifier": "crash_rate",
+              "unitCategory": "percentage",
+              "baseUnit": "percent",
+              "displayUnit": null,
+              "decimals": 2,
+              "suffix": "",
+              "delimiter": false
+            }
+          ]
+        },
+        "mock": {
+          "data": "Mobile user.sessions by app.version: share with a has_crash event, %, sorted",
+          "notes": "5.12.0 released yesterday; compare with 5.11.2",
+          "records": [
+            {"version":"5.12.0","crash_rate":0.61},
+            {"version":"5.10.4","crash_rate":0.31},
+            {"version":"5.11.1","crash_rate":0.25},
+            {"version":"5.11.2","crash_rate":0.22}
+          ]
+        }
+      },
+      "10": {"type":"markdown","content":"### Top errors"},
+      "11": {
+        "type": "data",
+        "title": "Top 10 errors by users affected",
+        "visualization": "table",
+        "visualizationSettings": {
+          "table": {
+            "rowDensity": "condensed",
+            "sortBy": [{"columnId":"[\"users\"]","direction":"descending"}],
+            "enableSparklines": true,
+            "hiddenColumns": [["timeframe"],["interval"]]
+          }
+        },
+        "mock": {
+          "data": "Error events grouped by error.id: exception.message, kind, frontend.name, countDistinct(dt.rum.instance.id) as users, count(), hourly array, min(start_time)",
+          "notes": "Ranked by users affected (distinct browsers or app installs), not occurrences",
+          "records": [
+            {
+              "error": "TypeError: Cannot read properties of undefined (reading 'fare')",
+              "kind": "Exception",
+              "frontend": "ridewise-web",
+              "users": 1040,
+              "occurrences": 2310,
+              "interval": "1h",
+              "trend": {"gen":{"base":95,"noise":0.3,"trend":0.4}},
+              "first_seen": "2026-11-28 14:02"
+            },
+            {
+              "error": "POST /api/payments/authorize 502",
+              "kind": "Request",
+              "frontend": "ridewise-web",
+              "users": 690,
+              "occurrences": 1480,
+              "interval": "1h",
+              "trend": {"gen":{"base":60,"noise":0.3,"spike":{"at":0.4,"x":4}}},
+              "first_seen": "2026-10-02 09:15"
+            },
+            {
+              "error": "ChunkLoadError: Loading chunk 318 failed",
+              "kind": "Exception",
+              "frontend": "ridewise-web",
+              "users": 610,
+              "occurrences": 720,
+              "interval": "1h",
+              "trend": {"gen":{"base":30,"noise":0.3}},
+              "first_seen": "2026-12-09 07:51"
+            },
+            {
+              "error": "GET /api/rides/eta 504",
+              "kind": "Request",
+              "frontend": "ridewise-android",
+              "users": 420,
+              "occurrences": 1150,
+              "interval": "1h",
+              "trend": {"gen":{"base":48,"noise":0.3}},
+              "first_seen": "2026-09-21 11:30"
+            },
+            {
+              "error": "Refused to load script from 'https://cdn.adsprovider.net/tag.js'",
+              "kind": "CSP",
+              "frontend": "ridewise-web",
+              "users": 380,
+              "occurrences": 1920,
+              "interval": "1h",
+              "trend": {"gen":{"base":80,"noise":0.2}},
+              "first_seen": "2026-11-04 16:22"
+            },
+            {
+              "error": "ReferenceError: Stripe is not defined",
+              "kind": "Exception",
+              "frontend": "ridewise-web",
+              "users": 260,
+              "occurrences": 300,
+              "interval": "1h",
+              "trend": {"gen":{"base":12,"noise":0.3}},
+              "first_seen": "2026-12-12 13:48"
+            },
+            {
+              "error": "SIGSEGV in MapRenderer::drawRoute",
+              "kind": "Crash",
+              "frontend": "ridewise-android",
+              "users": 152,
+              "occurrences": 171,
+              "interval": "1h",
+              "trend": {"gen":{"base":5,"noise":0.3,"trend":1.5}},
+              "first_seen": "2026-12-15 18:40"
+            },
+            {
+              "error": "NSInvalidArgumentException: unrecognized selector sent to instance",
+              "kind": "Crash",
+              "frontend": "ridewise-ios",
+              "users": 81,
+              "occurrences": 88,
+              "interval": "1h",
+              "trend": {"gen":{"base":3,"noise":0.4,"trend":1}},
+              "first_seen": "2026-12-15 19:05"
+            },
+            {
+              "error": "Application Not Responding: main thread blocked 5 s",
+              "kind": "ANR",
+              "frontend": "ridewise-android",
+              "users": 74,
+              "occurrences": 79,
+              "interval": "1h",
+              "trend": {"gen":{"base":3,"noise":0.4}},
+              "first_seen": "2026-11-30 10:12"
+            },
+            {
+              "error": "java.lang.IllegalStateException: Fragment not attached to a context",
+              "kind": "Crash",
+              "frontend": "ridewise-android",
+              "users": 38,
+              "occurrences": 41,
+              "interval": "1h",
+              "trend": {"gen":{"base":2,"noise":0.4}},
+              "first_seen": "2026-08-14 08:05"
+            }
+          ]
+        }
+      }
+    },
+    "layouts": {
+      "0": {"x":0,"y":0,"w":6,"h":3},
+      "1": {"x":6,"y":0,"w":6,"h":3},
+      "2": {"x":12,"y":0,"w":6,"h":3},
+      "3": {"x":18,"y":0,"w":6,"h":3},
+      "4": {"x":0,"y":3,"w":24,"h":1},
+      "5": {"x":0,"y":4,"w":16,"h":6},
+      "6": {"x":16,"y":4,"w":8,"h":6},
+      "7": {"x":0,"y":10,"w":24,"h":1},
+      "8": {"x":0,"y":11,"w":12,"h":6},
+      "9": {"x":12,"y":11,"w":12,"h":6},
+      "10": {"x":0,"y":17,"w":24,"h":1},
+      "11": {"x":0,"y":18,"w":24,"h":8}
+    }
+  }
+}
