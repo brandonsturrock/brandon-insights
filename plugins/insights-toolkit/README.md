@@ -9,6 +9,8 @@ Customer-facing Dynatrace RUM reviews, delivered as interactive slide decks in t
 | `page-tour` | One page of a frontend: an interactive waterfall of a real load at the LCP p75, an aggregate waterfall of every load, findings & metrics, and a guided-tour video with modelled opportunities ("preload the banner ≈ 2.26 s") |
 | `what-sessions-do` | What users do in a frontend: every session named by the tasks it did, as an explorable HTML report (overview, flow between tasks, kinds of session with example sessions, a page per task, search, print to PDF). Local file, not a Page |
 | `app-map` | What a frontend is for: its tasks, and the purpose of each page and action, checked with the user where the data is unclear. A local markdown profile whose task map what-sessions-do starts from |
+| `view-page-naming` | Cleaner RUM view and page names for one frontend: placeholder and merge suggestions, reviewed with the built-in recommendations in a Page and exported as OpenPipeline processors |
+| `third-party-analysis` | One public web page through free outside tools (PageSpeed and CrUX, urlscan, Observatory, SSL Labs, the W3C checker, Green Web Foundation) as a local HTML report. Not a Page, and no Dynatrace data |
 
 Both skills use the same queries and the same findings method as the `tools` plugin's `monthly-report` and `trending-report`. Claude writes the findings into fixed slots: a headline and up to three bullets per section. The build refuses findings that wouldn't fit, so every run produces the same deck structure.
 

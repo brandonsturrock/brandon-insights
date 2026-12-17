@@ -1,0 +1,3 @@
+fetch user.events
+| filter frontend.name == "{{.frontend}}" and characteristics.has_view_summary
+| summarize count=count(), by: {view.name, page.name}
