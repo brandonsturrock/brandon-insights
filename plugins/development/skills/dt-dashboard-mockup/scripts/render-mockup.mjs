@@ -241,7 +241,8 @@ export function formatter(vs, field) {
 
 // ---------- data model: records + settings → what each chart draws (throws on a wrong data shape) ----------
 
-const isNumArr = (v) => Array.isArray(v) && v.every((x) => typeof x === "number");
+// Timeseries arrays may hold null where a bucket has no data, as DQL returns them
+const isNumArr = (v) => Array.isArray(v) && v.some((x) => typeof x === "number") && v.every((x) => x === null || typeof x === "number");
 const kinds = (rows) => {
   const f = fieldsOf(rows).filter((k) => !META.has(k)), at = (k) => rows.find((r) => r[k] != null)?.[k];
   return { all: f, arr: f.filter((k) => isNumArr(at(k))), num: f.filter((k) => typeof at(k) === "number"), str: f.filter((k) => typeof at(k) === "string"), range: f.filter((k) => isRange(at(k))) };
@@ -389,7 +390,7 @@ function timeChart(t, m, W, H, tf) {
   const lg = legendPos(cs, ser.length, W, H), right = lg === "right" ? Math.min(180, Math.round(W * 0.28)) : 0;
   W -= right;
   const stackMax = bars ? Math.max(...Array.from({ length: n }, (_, i) => ser.filter((s) => !s.geometry || s.geometry === "bar").reduce((a, s) => a + (s.v[i] ?? 0), 0))) : 0;
-  const dataMax = Math.max(stackMax, ...ser.flatMap((s) => s.v)), dataMin = Math.min(...ser.flatMap((s) => s.v));
+  const vals = ser.flatMap((s) => s.v).filter((v) => v != null), dataMax = Math.max(stackMax, ...vals), dataMin = Math.min(...vals);
   const bound = (b, auto, data) => b?.mode === "custom" ? b.value : b?.mode === `data-${data}` || b === `data-${data}` ? (data === "max" ? dataMax : dataMin) : auto;
   const rel = bars && cs.valueRepresentation === "relative", min = rel ? 0 : bound(ax.min, 0, "min"), max = rel ? 100 : bound(ax.max, niceMax(dataMax), "max");
   const showY = ax.isLabelVisible && ax.label;
@@ -414,9 +415,16 @@ function timeChart(t, m, W, H, tf) {
   }
   for (const s of ser) {
     if (geo(s) === "bar") continue;
-    const xy = s.v.map((v, i) => [+X(i).toFixed(1), +Y(v).toFixed(1)]), pts = xy.map((q) => q.join(","));
-    if (geo(s) === "area") g += `<polygon points="${X(0)},${Y(min)} ${pts.join(" ")} ${X(s.v.length - 1)},${Y(min)}" style="fill:${s.color};opacity:.25"/>`;
-    g += `<path d="${cs.curve === "smooth" ? smooth(xy) : `M${pts.join("L")}`}" class="line" style="stroke:${s.color}"><title>${esc(s.name)}: last ${esc(m.fmt(s.v.at(-1)))}</title></path>`;
+    // a null bucket breaks the line, as Strato draws a gap
+    const runs = [[]];
+    s.v.forEach((v, i) => (v == null ? runs.at(-1).length && runs.push([]) : runs.at(-1).push([+X(i).toFixed(1), +Y(v).toFixed(1)])));
+    const last = s.v.filter((v) => v != null).at(-1);
+    for (const xy of runs.filter((r) => r.length)) {
+      const pts = xy.map((q) => q.join(","));
+      if (geo(s) === "area") g += `<polygon points="${xy[0][0]},${Y(min)} ${pts.join(" ")} ${xy.at(-1)[0]},${Y(min)}" style="fill:${s.color};opacity:.25"/>`;
+      g += `<path d="${cs.curve === "smooth" ? smooth(xy) : `M${pts.join("L")}`}" class="line" style="stroke:${s.color}"><title>${esc(s.name)}: last ${esc(m.fmt(last))}</title></path>`;
+    }
+    const xy = runs.flat();
     if (cs.pointsDisplay === "always") g += xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" style="fill:${s.color}"/>`).join("");
   }
   const items = ser.map((s) => [s.name, s.color]);
@@ -496,14 +504,15 @@ function single(t, m, W, H) {
   const spark = m.spark && sp.isVisible !== false && H > 90;
   let trend = "";
   if (tr.isVisible && m.spark?.length > 1) {
-    const half = Math.floor(m.spark.length / 2), avg = (x) => x.reduce((s, v) => s + v, 0) / x.length;
-    const a = avg(m.spark.slice(0, half)), b = avg(m.spark.slice(half)), up = b >= a, inv = tr.isInverseTrend;
+    const sv = m.spark.filter((v) => v != null), half = Math.floor(sv.length / 2), avg = (x) => x.reduce((s, v) => s + v, 0) / x.length;
+    const a = avg(sv.slice(0, half)), b = avg(sv.slice(half)), up = b >= a, inv = tr.isInverseTrend;
     const col = colorOf(up ? tr.upward : tr.downward) ?? (up !== !!inv ? "var(--dt-colors-text-success-default)" : "var(--dt-colors-text-critical-default)");
     trend = `<span style="${bg ? "" : `color:${col}`}">${up ? "▲" : "▼"} ${tr.isRelative === false ? m.fmt(Math.abs(b - a)) : `${Math.abs(((b - a) / (a || 1)) * 100).toFixed(1)}%`}</span>`;
   }
   let spk = "";
   if (spark) {
-    const v = m.spark, mx = Math.max(...v), mn = Math.min(...v), sh = Math.min(44, H * 0.32), X = (i) => (i / (v.length - 1)) * W, Y = (x) => sh - 2 - ((x - mn) / (mx - mn || 1)) * (sh - 4);
+    const v = m.spark.filter((x) => x != null), mx = Math.max(...v), // ponytail: sparklines close gaps; break them like timeChart if it matters
+      mn = Math.min(...v), sh = Math.min(44, H * 0.32), X = (i) => (i / (v.length - 1)) * W, Y = (x) => sh - 2 - ((x - mn) / (mx - mn || 1)) * (sh - 4);
     const col = bg ? "currentColor" : colorOf(sp.color) ?? c ?? PALETTES.categorical[0], xy = v.map((x, i) => [+X(i).toFixed(1), +Y(x).toFixed(1)]);
     const d = sp.lineType === "smooth" ? smooth(xy) : `M${xy.map((q) => q.join(",")).join("L")}`;
     spk = svg(W, sh, sp.variant === "bar" ? v.map((x, i) => `<rect x="${(i * W) / v.length + 0.5}" y="${Y(x)}" width="${Math.max(1, W / v.length - 1)}" height="${sh - Y(x)}" style="fill:${col}"/>`).join("")
@@ -532,6 +541,7 @@ function gauge(t, m, W, H) {
 }
 
 function sparkCell(v, color, variant = "line") {
+  v = v.filter((x) => x != null);
   const w = 90, h = 20, mx = Math.max(...v), mn = Math.min(...v), Y = (x) => h - 2 - ((x - mn) / (mx - mn || 1)) * (h - 4);
   if (variant === "sparkline-bar") return svg(w, h, v.map((x, i) => `<rect x="${(i * w) / v.length}" y="${Y(x)}" width="${Math.max(1, w / v.length - 1)}" height="${h - Y(x)}" style="fill:${color}"/>`).join(""));
   const d = `M${v.map((x, i) => `${((i / (v.length - 1)) * w).toFixed(1)},${Y(x).toFixed(1)}`).join("L")}`;
