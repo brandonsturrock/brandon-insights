@@ -19,9 +19,9 @@ The render prints `Warning:` lines when a spec breaks its type's rules (budget, 
 
 ## executive
 - **For:** VPs, CIO/CTO, digital and business leaders. **Questions:** Are we on track against targets? Is the digital experience costing us revenue? Where should we invest?
-- **Budget:** 4–10 data tiles (4–6 headline numbers, 2–4 charts). One screen, about 16 rows.
-- **Sections:** 1. Headline numbers, pairing business with experience (conversion, orders or revenue, sessions, Core Web Vitals pass rate, availability, users hit by errors), each against a target. 2. Trends of the same numbers over weeks. 3. One comparison (by device, region or journey step). 4. Optional markdown with drill-down links.
-- **Use:** `singleValue` with thresholds (`colorThresholdTarget: "background"` sparingly) and trend, `meterBar`, `lineChart`, sorted `categoricalBarChart`.
+- **Budget:** 4–14 data tiles (4–6 headline numbers, then charts and short tables). About two screens.
+- **Sections:** 1. Headline numbers, pairing business with experience (conversion, orders or revenue, sessions, Core Web Vitals pass rate, availability, users hit by errors), each against a target. 2. Trends of the same numbers over weeks. 3. Errors: what users hit, ranked by users affected. 4. One comparison (by page, device, region or journey step).
+- **Use:** `singleValue` with thresholds (`colorThresholdTarget: "background"` sparingly) and trend, `meterBar`, `lineChart`, stacked `barChart` for errors by type, sorted `categoricalBarChart`, `table` of 10 rows at most.
 - **Banned:** `gauge`, `histogram`, `heatmap`, `scatterplot`, `honeycomb`, and tables over 10 rows.
 - **Timeframe:** `now()-30d`, with trends at daily or weekly intervals. **Variables:** none, or one frontend picker when one dashboard serves several apps.
 - **Skeleton:**

@@ -32,8 +32,9 @@ for (const want of [/curve = "wiggly" isn't a real value/, /"chartSettings.glow"
 
 // a typed dashboard warns about its own rules; the catalogue breaks several on purpose
 assert.ok(validate({ ...structuredClone(example), mockup: {} }).some((e) => /mockup.type must be one of/.test(e)));
+assert.ok(lint({ ...structuredClone(example), mockup: { type: "page-level" } }).some((w) => /^13 data tiles; a page-level dashboard has 14-28/.test(w)));
 const warn = lint({ ...structuredClone(example), mockup: { type: "executive" } });
-for (const want of [/^13 data tiles; an executive dashboard has 4-10/, /tile 3 .*gauge doesn't belong/, /tile 15 .*heatmap doesn't belong/])
+for (const want of [/tile 3 .*gauge doesn't belong/, /tile 15 .*heatmap doesn't belong/])
   assert.ok(warn.some((w) => want.test(w)), `expected ${want} in:\n${warn.join("\n")}`);
 assert.match(html, /100%/, "relative barChart draws a 0-100% axis");
 assert.ok(!/Mockup notes/.test(html), "the page shows only what a dashboard can");

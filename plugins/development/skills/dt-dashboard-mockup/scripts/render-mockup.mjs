@@ -156,7 +156,7 @@ export function validate(spec) {
 // ---------- per-type rules (references/dashboard-types.md): warnings, the render still succeeds ----------
 
 const TYPES = {
-  executive: { budget: [4, 10], banned: ["gauge", "histogram", "heatmap", "scatterplot", "honeycomb"], maxTableRows: 10 },
+  executive: { budget: [4, 14], banned: ["gauge", "histogram", "heatmap", "scatterplot", "honeycomb"], maxTableRows: 10 },
   devops: { budget: [12, 24], banned: ["gauge"] },
   errors: { budget: [8, 18], banned: ["gauge"] },
   "frontend-performance": { budget: [12, 24], banned: ["gauge"] },
