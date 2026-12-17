@@ -1,0 +1,5 @@
+{
+  "name": "dt-assist-toolkit",
+  "description": "Dynatrace Assist editions of the insights-toolkit RUM skills (page tour, monthly and trending decks), packed for Knowledge Base and published to Dynatrace Pages",
+  "version": "0.1.0"
+}

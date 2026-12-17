@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="pages-theme-format" content="3" />
+    <meta name="description" content="Customer-facing RUM review decks: Strato neutrals, one indigo accent, Core Web Vitals ratings in green, amber and red, and charts drawn in CSS from precomputed heights." />
+    <title>Monthly Review theme</title>
+    <style id="theme-tokens">
+      /* Monthly Review tokens: copy this whole block as the first style block of a page.
+         The names match the pages-presentation deck shell (--bg, --surface, --fg, --muted, --border, --accent, --warning). */
+      :root {
+        color-scheme: light;
+        --bg: #ffffff;
+        --surface: #ececf1;
+        --card: #f5f5f8;
+        --fg: #2c2d4d;
+        --muted: #595a7d;
+        --border: #dadbe4;
+        --accent: #4d51d7;
+        --warning: #8a6200;
+        --good: #1f7a63;
+        --ni: #8a6200;
+        --poor: #bb0731;
+        --none: #8b8ca8;
+        --s1: #1a72c4; --s2: #6f3bbf; --s3: #b03b78; --s4: #4b5bb5;
+        --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #19192c;
+        --surface: #121220;
+        --card: #212135;
+        --fg: #ebecff;
+        --muted: #b1b2d2;
+        --border: #3b3b52;
+        --accent: #adb0ff;
+        --warning: #eea83f;
+        --good: #6fc3ba;
+        --ni: #eea83f;
+        --poor: #ff999c;
+        --none: #8586a6;
+        --s1: #5eafff; --s2: #c39bff; --s3: #f2a0c8; --s4: #9fa8ff;
+      }
+    </style>
+    <style id="theme-components">
+      /* Monthly Review components: copy this whole block after the deck shell's styles. Sized for the 1920 × 1080 slide canvas. */
+      body { font-family: var(--font); }
+      .slide { padding: 40px 88px 32px; display: flex; flex-direction: column; font-family: var(--font); font-size: 28px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+      .slide h1, .slide h2, .slide h3, .slide p, .slide ul, .slide ol, .slide dl { margin: 0; }
+      .slide code { font-family: var(--mono); font-size: 0.86em; }
+
+      /* Frame: top bar, kicker + headline, body, footer */
+      .topbar { display: flex; align-items: center; gap: 16px; height: 44px; padding-bottom: 20px; border-bottom: 1px solid var(--border); font-size: 21px; color: var(--muted); }
+      .crumb { flex: 1; }
+      .tb-period { font-weight: 600; color: var(--fg); }
+      .head { padding: 30px 0 28px; }
+      .kicker { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+      .kn { display: inline-grid; place-items: center; min-width: 40px; height: 30px; padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 18px; letter-spacing: 0; }
+      .headline { margin-top: 12px; font-size: 54px; line-height: 1.12; font-weight: 600; letter-spacing: -0.01em; max-width: 1640px; }
+      .body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 520px; gap: 40px; align-items: start; }
+      .body.full { grid-template-columns: 1fr; }
+      .body.two { grid-template-columns: 1fr 1fr; gap: 32px; align-items: stretch; }
+      .main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+      .foot { display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border); font-size: 19px; color: var(--muted); }
+      .pg { font-weight: 600; }
+
+      /* Cards and the "What it means" column */
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 28px 24px; min-width: 0; }
+      .card-h { display: flex; align-items: center; gap: 24px; margin-bottom: 14px; }
+      .card-h h3 { font-size: 26px; font-weight: 600; flex: 1; }
+      .card-note { font-size: 20px; color: var(--muted); }
+      .notes { align-self: stretch; padding: 4px 0 0 36px; border-left: 3px solid var(--accent); }
+      .notes h3 { font-size: 21px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px; }
+      .notes ul { padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px; }
+      .notes li { font-size: 27px; line-height: 1.38; }
+      .notes strong { font-weight: 650; }
+
+      /* Ratings: put r-good, r-ni, r-poor or r-none on an element and its --rc is that colour */
+      .r-good { --rc: var(--good); } .r-ni { --rc: var(--ni); } .r-poor { --rc: var(--poor); } .r-none { --rc: var(--none); }
+      .chip { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 19px; font-weight: 600; color: var(--rc); background: color-mix(in srgb, var(--rc) 15%, transparent); }
+      .vchip { display: inline-block; padding: 2px 10px; white-space: nowrap; border-radius: 6px; font-weight: 600; color: var(--rc); background: color-mix(in srgb, var(--rc) 13%, transparent); }
+      .vchip.r-none { background: transparent; font-weight: 400; }
+      .delta { font-weight: 600; font-size: 20px; }
+      .delta.better { color: var(--good); } .delta.worse { color: var(--poor); } .delta.flat { color: var(--muted); }
+      .vs { color: var(--muted); font-size: 19px; }
+
+      /* KPI tiles */
+      .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; }
+      .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 26px; }
+      .kpi.m { border-top: 5px solid var(--rc); }
+      .kpi-l { font-size: 22px; font-weight: 600; color: var(--muted); }
+      .kpi-l span { display: block; font-weight: 400; font-size: 19px; }
+      .kpi-v { margin: 10px 0 12px; font-size: 62px; font-weight: 600; line-height: 1; }
+      .kpi.m .kpi-v { color: var(--rc); }
+      .kpi-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 20px; min-height: 34px; }
+
+      /* Executive summary: the section headlines */
+      .story { padding: 0; list-style: none; display: grid; gap: 16px; }
+      .story li { display: grid; grid-template-columns: 240px 1fr 60px; align-items: center; gap: 24px; padding: 24px 32px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+      .story-k { font-size: 21px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+      .story-h { font-size: 30px; font-weight: 600; line-height: 1.25; }
+      .story-n { font-size: 22px; color: var(--muted); justify-self: end; }
+
+      /* Tables, with an optional bar behind a count */
+      .tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 24px; }
+      .tbl th { padding: 0 12px 12px; font-size: 19px; font-weight: 600; text-align: left; color: var(--muted); border-bottom: 1px solid var(--border); }
+      .tbl td { padding: 11px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tbl tbody tr:last-child td { border-bottom: 0; }
+      .tbl .n { text-align: right; }
+      .tbl .empty { color: var(--muted); text-align: center; padding: 32px; }
+      .bc { position: relative; }
+      .bc-bar { position: absolute; left: 12px; top: 50%; height: 30px; transform: translateY(-50%); max-width: calc(100% - 24px); border-radius: 4px; background: color-mix(in srgb, var(--s1) 22%, transparent); }
+      .bc-v { position: relative; padding-left: 10px; font-weight: 600; }
+      .status { display: inline-block; padding: 1px 9px; border-radius: 5px; font-weight: 600; font-size: 20px; color: var(--poor); background: color-mix(in srgb, var(--poor) 14%, transparent); }
+      .status.s4xx { color: var(--ni); background: color-mix(in srgb, var(--ni) 14%, transparent); }
+      .method { color: var(--muted); font-weight: 600; font-size: 20px; }
+
+      /* Core Web Vitals rows: value, share of loads, daily chart */
+      .mrow { display: grid; grid-template-columns: 300px 280px 1fr; gap: 36px; align-items: center; padding: 16px 28px; border-left: 6px solid var(--rc); }
+      .mrow-k { font-size: 30px; font-weight: 650; }
+      .mrow-k span { font-size: 18px; font-weight: 400; color: var(--muted); display: block; }
+      .mrow-v { font-size: 52px; font-weight: 600; line-height: 1.1; margin: 4px 0 6px; color: var(--rc); }
+      .mrow-f { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+      .mini-h { display: flex; align-items: center; justify-content: space-between; font-size: 19px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+      .tier-bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--border); }
+      .tier-bar > span { background: var(--rc); min-width: 4px; }
+      .tier-leg { display: grid; gap: 4px; margin-top: 14px; font-size: 20px; }
+      .tier-leg > div { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+      .tier-leg b { margin-left: auto; color: var(--fg); }
+
+      /* Legends and series colours: s1 desktop, s2 mobile, s3 request errors / other, s4 JS errors */
+      .legend { display: flex; gap: 24px; font-size: 20px; color: var(--muted); }
+      .lg { display: inline-flex; align-items: center; gap: 8px; }
+      .sw { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--rc, var(--sc)); }
+      .s1 { --sc: var(--s1); } .s2 { --sc: var(--s2); } .s3 { --sc: var(--s3); } .s4 { --sc: var(--s4); }
+
+      /* Column chart: one <span> per day, one <i style="--h:…"> per series (stacked bottom-up), heights 0–1 from the query.
+         Optional threshold lines: <div class="th r-good" style="--at:…"></div>. Hovering a day shows its title attribute. */
+      .cols { position: relative; display: flex; align-items: stretch; gap: 4px; height: var(--ch, 300px); border-bottom: 1px solid var(--border); }
+      .cols > span { flex: 1; min-width: 0; display: flex; flex-direction: column-reverse; }
+      .cols > span > i { display: block; height: calc(var(--h) * 100%); background: var(--sc); }
+      .cols > span > i:last-child { border-radius: 3px 3px 0 0; }
+      .cols > span:hover > i { opacity: 0.75; }
+      .cols > .th { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(var(--at) * 100%); border-top: 3px dashed var(--rc); pointer-events: none; }
+      .cols-x { display: flex; justify-content: space-between; margin-top: 8px; font-size: 20px; color: var(--muted); }
+
+      /* Two equal cards, and the method slide */
+      .facts { display: grid; grid-template-columns: 180px 1fr; gap: 14px 20px; font-size: 25px; }
+      .facts dt { color: var(--muted); }
+      .fine { margin-top: 24px !important; font-size: 21px; color: var(--muted); }
+
+      /* Title slide */
+      .s-title { padding: 120px; }
+      .t-main { margin-top: 160px; }
+      .t-kind { font-size: 30px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+      .t-name { margin: 18px 0 10px !important; font-size: 124px; line-height: 1.02; font-weight: 650; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+      .t-period { font-size: 44px; color: var(--muted); }
+      .t-meta { margin-top: auto; display: flex; gap: 48px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 23px; color: var(--muted); }
+    </style>
+    <style id="theme-guide">
+      /* Styles for this guide only. Never copy this block. */
+      body { margin: 0; background: var(--surface); color: var(--fg); font: 15px/1.5 var(--font); }
+      .g { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; display: grid; gap: 28px; }
+      .g-hero { padding: 32px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+      .g-hero small { color: var(--accent); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+      .g-hero h1 { margin: 6px 0 8px; font-size: 32px; }
+      .g-hero p { margin: 0; color: var(--muted); max-width: 720px; }
+      .g section { padding: 28px 32px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+      .g section > h2 { margin: 0 0 6px; font-size: 22px; }
+      .g section > h2 + p { margin: 0 0 18px; color: var(--muted); }
+      .g section > ul, .dd ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+      .g section > ul code, .sw-grid code, .dd code { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+      .sw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+      .sw-grid div { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+      .sw-grid i { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--c); flex: none; }
+      .spec { overflow-x: auto; }
+      .spec > div { zoom: 0.5; width: 1744px; display: grid; gap: 24px; padding: 8px 0; }
+      .dd { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .dd > div { padding: 16px 20px; border-radius: 8px; background: var(--card); }
+      .dd h3 { margin: 0 0 8px; font-size: 15px; }
+      @media (max-width: 640px) { .dd { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main class="g">
+      <header class="g-hero">
+        <small>Pages theme · format 3</small>
+        <h1>Monthly Review</h1>
+        <p>Customer-facing RUM review decks for Dynatrace Pages. Strato neutrals, one indigo accent, and colour that only ever means a Core Web Vitals rating or a data series. Charts are drawn in CSS from heights the queries compute, so nothing on a slide is estimated by hand.</p>
+      </header>
+
+      <section data-theme-guidelines>
+        <h2>How to use this theme</h2>
+        <p>For Dynatrace Assist, and for people adapting it.</p>
+        <ul>
+          <li><b>Assist:</b> start from the pages-presentation deck shell. Copy the <code>theme-tokens</code> block whole where the shell says "Theme", then the <code>theme-components</code> block whole where it says "Slide styles go here". Never copy <code>theme-guide</code>. Style only with these classes and variables; add no colours of your own.</li>
+          <li><b>Assist:</b> set <code>"theme": {"id": "monthly-review-theme"}</code> and <code>"type": "presentation"</code> in the page's content.</li>
+          <li><b>People:</b> change values in <code>theme-tokens</code>, keeping every name and a light and a dark value for each. Switch the platform theme to see dark mode.</li>
+        </ul>
+      </section>
+
+      <section data-theme-guidelines>
+        <h2>Principles</h2>
+        <p>What makes a slide read as this theme, in order of impact.</p>
+        <ul>
+          <li><b>The headline is the takeaway.</b> Every content slide opens with a kicker (the topic) and a headline that says what happened, in sentence case, at most 12 words.</li>
+          <li><b>Colour means a rating.</b> Green, amber and red (<code>r-good</code>, <code>r-ni</code>, <code>r-poor</code>) mark Core Web Vitals ratings and better or worse changes, always with a label. Nothing is coloured for decoration.</li>
+          <li><b>One accent.</b> Indigo marks kickers, the notes rule and the summary labels only.</li>
+          <li><b>Charts and words side by side.</b> The data sits in the main column; the "What it means" column on the right holds at most three bullets.</li>
+          <li><b>Exact numbers.</b> Every number and every bar height comes from the queries. Never estimate a value or a height.</li>
+        </ul>
+      </section>
+
+      <section data-theme-guidelines>
+        <h2>Colour</h2>
+        <p>Every token has a light and a dark value.</p>
+        <div class="sw-grid">
+          <div><i style="--c: var(--bg)"></i><code>--bg</code> slide</div>
+          <div><i style="--c: var(--surface)"></i><code>--surface</code> behind the canvas</div>
+          <div><i style="--c: var(--card)"></i><code>--card</code> cards, tiles</div>
+          <div><i style="--c: var(--fg)"></i><code>--fg</code> text</div>
+          <div><i style="--c: var(--muted)"></i><code>--muted</code> labels, axes</div>
+          <div><i style="--c: var(--border)"></i><code>--border</code> rules</div>
+          <div><i style="--c: var(--accent)"></i><code>--accent</code> kickers</div>
+          <div><i style="--c: var(--good)"></i><code>--good</code> good, better</div>
+          <div><i style="--c: var(--ni)"></i><code>--ni</code> needs improvement</div>
+          <div><i style="--c: var(--poor)"></i><code>--poor</code> poor, worse</div>
+          <div><i style="--c: var(--s1)"></i><code>--s1</code> desktop</div>
+          <div><i style="--c: var(--s2)"></i><code>--s2</code> mobile</div>
+          <div><i style="--c: var(--s3)"></i><code>--s3</code> request errors, other</div>
+          <div><i style="--c: var(--s4)"></i><code>--s4</code> JS errors</div>
+        </div>
+      </section>
+
+      <section data-theme-guidelines>
+        <h2>Components</h2>
+        <p>Shown at half size. On a slide they are laid out at 1920 × 1080.</p>
+        <div class="spec"><div class="slide" style="position: static; visibility: visible; opacity: 1; padding: 0; background: transparent;">
+          <div class="kicker"><span class="kn">3</span>Traffic</div>
+          <h2 class="headline">Sessions rose 28% with the same mix of devices</h2>
+          <div class="kpis">
+            <div class="kpi"><div class="kpi-l">Sessions</div><div class="kpi-v">622,666</div><div class="kpi-f"><span class="delta better">▲ 28.3%</span><span class="vs">vs Oct</span></div></div>
+            <div class="kpi"><div class="kpi-l">Page loads</div><div class="kpi-v">622,531</div><div class="kpi-f"><span class="delta better">▲ 26.7%</span><span class="vs">vs Oct</span></div></div>
+            <div class="kpi m r-good"><div class="kpi-l">LCP<span>Main content appears</span></div><div class="kpi-v">916ms</div><div class="kpi-f"><span class="chip">Good</span><span class="delta better">▼ 35.8%</span></div></div>
+            <div class="kpi m r-good"><div class="kpi-l">INP<span>Responds to a click</span></div><div class="kpi-v">87ms</div><div class="kpi-f"><span class="chip">Good</span><span class="delta better">▼ 94.6%</span></div></div>
+            <div class="kpi m r-poor"><div class="kpi-l">CLS<span>Layout stays still</span></div><div class="kpi-v">0.290</div><div class="kpi-f"><span class="chip">Poor</span><span class="delta worse">▲ 50.3%</span></div></div>
+          </div>
+          <div class="card"><div class="card-h"><h3>Daily sessions</h3><div class="legend"><span class="lg"><span class="sw s1"></span>Desktop</span><span class="lg"><span class="sw s2"></span>Mobile</span></div></div>
+            <div class="cols" style="--ch: 200px">
+              <span title="Nov 1 · Desktop 14,200 · Mobile 8,000"><i class="s1" style="--h:.64"></i><i class="s2" style="--h:.36"></i></span>
+              <span title="Nov 2 · Desktop 13,100 · Mobile 7,700"><i class="s1" style="--h:.59"></i><i class="s2" style="--h:.35"></i></span>
+              <span title="Nov 3 · Desktop 12,000 · Mobile 6,400"><i class="s1" style="--h:.54"></i><i class="s2" style="--h:.29"></i></span>
+              <span title="Nov 4 · Desktop 15,500 · Mobile 6,700"><i class="s1" style="--h:.7"></i><i class="s2" style="--h:.3"></i></span>
+              <span title="Nov 5 · Desktop 13,900 · Mobile 6,100"><i class="s1" style="--h:.63"></i><i class="s2" style="--h:.27"></i></span>
+              <span title="Nov 6 · Desktop 12,400 · Mobile 7,400"><i class="s1" style="--h:.56"></i><i class="s2" style="--h:.33"></i></span>
+            </div>
+            <div class="cols-x"><span>Nov 1</span><span>Nov 6</span></div>
+          </div>
+          <div class="card mrow r-ni">
+            <div><div class="mrow-k">LCP <span>Largest Contentful Paint</span></div><div class="mrow-v">3.12s</div><div class="mrow-f"><span class="chip">Needs improvement</span><span class="delta worse">▲ 12.0%</span><span class="vs">vs Oct</span></div></div>
+            <div><div class="mini-h">Share of page loads</div><div class="tier-bar"><span class="r-good" style="flex: 61.0"></span><span class="r-ni" style="flex: 27.5"></span><span class="r-poor" style="flex: 11.5"></span></div>
+              <div class="tier-leg"><div class="r-good"><span class="sw"></span>Good<b>61.0%</b></div><div class="r-ni"><span class="sw"></span>Needs improvement<b>27.5%</b></div><div class="r-poor"><span class="sw"></span>Poor<b>11.5%</b></div></div></div>
+            <div><div class="mini-h">Daily p75</div>
+              <div class="cols" style="--ch: 140px">
+                <span title="Nov 1 · 2.90s"><i class="s1" style="--h:.66"></i></span><span title="Nov 2 · 3.30s"><i class="s1" style="--h:.75"></i></span><span title="Nov 3 · 3.10s"><i class="s1" style="--h:.7"></i></span><span title="Nov 4 · 4.20s"><i class="s1" style="--h:.95"></i></span><span title="Nov 5 · 3.00s"><i class="s1" style="--h:.68"></i></span>
+                <div class="th r-good" style="--at:.568"></div><div class="th r-poor" style="--at:.909"></div>
+              </div></div>
+          </div>
+          <table class="tbl"><thead><tr><th>Page</th><th>Visits</th><th class="n">LCP</th><th class="n">INP</th><th class="n">CLS</th></tr></thead>
+            <tbody><tr><td><code>/</code></td><td class="bc"><span class="bc-bar" style="width: 100%"></span><span class="bc-v">430,903</span></td><td class="n"><span class="vchip r-good">919ms</span></td><td class="n"><span class="vchip r-good">96ms</span></td><td class="n"><span class="vchip r-good">0.015</span></td></tr>
+            <tr><td><code>/cart</code></td><td class="bc"><span class="bc-bar" style="width: 31.4%"></span><span class="bc-v">135,310</span></td><td class="n"><span class="vchip r-ni">2.80s</span></td><td class="n"><span class="vchip r-none">—</span></td><td class="n"><span class="vchip r-poor">0.310</span></td></tr></tbody></table>
+          <p class="fine">Illustrative example, not real data.</p>
+        </div></div>
+      </section>
+
+      <section data-theme-guidelines>
+        <h2>Do and don't</h2>
+        <p>Look like the review decks; don't decorate.</p>
+        <div class="dd">
+          <div><h3>Do</h3><ul>
+            <li>Copy bar heights (<code>--h</code>), threshold positions (<code>--at</code>) and bar widths exactly as the queries return them.</li>
+            <li>Format durations as <code>740ms</code> under a second and <code>1.24s</code> from a second, CLS to 3 decimals, counts with thousands separators.</li>
+            <li>Show <code>—</code> with <code>r-none</code> for a value that wasn't measured.</li>
+            <li>Mark a change better or worse by what it means: fewer milliseconds is better, more sessions is better. Under 1% either way is <code>flat</code>.</li>
+            <li>Put a <code>title</code> on every chart column with the day and its values.</li>
+          </ul></div>
+          <div><h3>Don't</h3><ul>
+            <li>No SVG charts drawn by hand, no canvas, no images, no logos.</li>
+            <li>No colours outside the tokens, no gradients, no emoji.</li>
+            <li>No text below 18px on the canvas, no more than three bullets per slide.</li>
+            <li>No numbers that aren't in the query results; arithmetic beyond a difference or a ratio belongs in the query.</li>
+            <li>No scripts beyond the deck shell's.</li>
+          </ul></div>
+        </div>
+      </section>
+
+      <section data-theme-guidelines>
+        <h2>Checklist before saving</h2>
+        <p>Run through it for every deck built with this theme.</p>
+        <ul>
+          <li>The <code>theme-tokens</code> and <code>theme-components</code> blocks are copied whole.</li>
+          <li>Every colour is a <code>var(--…)</code> token; every rating has a label.</li>
+          <li>Every chart has one column per day, heights copied from the query.</li>
+          <li>No slide shows the "Content is cut off" warning: split or trim instead of shrinking text.</li>
+          <li>The content has <code>"theme": {"id": "monthly-review-theme"}</code> and <code>"type": "presentation"</code>.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

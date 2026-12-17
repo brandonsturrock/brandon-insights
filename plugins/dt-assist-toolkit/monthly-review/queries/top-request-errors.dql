@@ -1,0 +1,14 @@
+fetch user.events, from: (now()-1M)@M, to: now()@M
+| filter frontend.name == "{{.frontend}}"
+| filter dt.rum.user_type == "real_user"
+| filter characteristics.classifier == "error"
+| filter characteristics.has_failed_request == true
+| filter http.response.status_code > 0
+| filterOut isNull(url.path)
+| summarize count = sum(dt.system.sampling_ratio), by: { method = http.request.method, status = http.response.status_code, host = url.host, path = url.path }
+| sort count desc
+| limit 8
+| summarize rows = collectArray(record(method = method, status = status, host = host, path = path, count = count)), cmax = max(count)
+| expand r = rows
+| fields count = r[count], count_w = round(100.0 * r[count] / cmax, decimals: 1), status = r[status], method = r[method], host = r[host], path = r[path]
+| sort count desc

@@ -1,0 +1,17 @@
+fetch user.events, from: (now()-1M)@M, to: now()@M
+| filter frontend.name == "{{.frontend}}"
+| filter dt.rum.user_type == "real_user"
+| filter characteristics.classifier == "page_summary" and isNotNull(page.name)
+| fieldsAdd lcp_ms = toLong(web_vitals.largest_contentful_paint) / 1000000, inp_ms = toLong(web_vitals.interaction_to_next_paint) / 1000000, cls_dec = toDouble(web_vitals.cumulative_layout_shift)
+| summarize visits = sum(dt.system.sampling_ratio), lcp = percentile(lcp_ms, 75), inp = percentile(inp_ms, 75), cls = percentile(cls_dec, 75),
+    js_errors = avg(error.exception_count), request_errors = avg(error.http_4xx_count + error.http_5xx_count), by: { page = page.name }
+| sort visits desc
+| limit 10
+| summarize rows = collectArray(record(page = page, visits = visits, lcp = lcp, inp = inp, cls = cls, js_errors = js_errors, request_errors = request_errors)), vmax = max(visits)
+| expand r = rows
+| fields page = r[page], visits = r[visits], visits_w = round(100.0 * r[visits] / vmax, decimals: 1),
+    lcp_ms = round(r[lcp]), lcp_rating = if(isNull(r[lcp]), "none", else: if(r[lcp] < 2500, "good", else: if(r[lcp] < 4000, "ni", else: "poor"))),
+    inp_ms = round(r[inp]), inp_rating = if(isNull(r[inp]), "none", else: if(r[inp] < 200, "good", else: if(r[inp] < 500, "ni", else: "poor"))),
+    cls = round(r[cls], decimals: 3), cls_rating = if(isNull(r[cls]), "none", else: if(r[cls] < 0.1, "good", else: if(r[cls] < 0.25, "ni", else: "poor"))),
+    request_errors_per_load = round(r[request_errors], decimals: 2), js_errors_per_load = round(r[js_errors], decimals: 2)
+| sort visits desc

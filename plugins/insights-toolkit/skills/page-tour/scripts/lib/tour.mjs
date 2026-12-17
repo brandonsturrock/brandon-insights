@@ -1,5 +1,5 @@
 // The page tour's logic, shared by the CLI (run-queries.mjs, build-tour.mjs) and the Dynatrace Assist engine
-// (pack-assist.mjs bundles this file). Plain JavaScript: no node: modules and no I/O. Queries come in as
+// (dt-assist-toolkit/page-tour/pack.mjs bundles this file). Plain JavaScript: no node: modules and no I/O. Queries come in as
 // q(file, params) → { ok, rows, error, scannedBytes }; a failed query is an error, never "0 rows".
 export class TourError extends Error {
   constructor(message, code = 1) { super(message); this.code = code; }

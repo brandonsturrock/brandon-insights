@@ -1,0 +1,3 @@
+fetch user.sessions, from: now()-7d
+| filter in(frontend.name, "{{.frontend}}")
+| summarize sessions = count(), signed_in_pct = round(100.0 * countIf(isNotNull(dt.rum.user_tag)) / count(), decimals: 0), mobile_pct = round(100.0 * countIf(device.type == "mobile") / count(), decimals: 0), median_duration_s = round(toDouble(percentile(duration, 50)) / 1000000000.0, decimals: 0), median_interactions = percentile(user_interaction_count, 50), replay_sessions = countIf(characteristics.has_replay == true), top_countries = collectDistinct(geo.country.iso_code, maxLength: 5)

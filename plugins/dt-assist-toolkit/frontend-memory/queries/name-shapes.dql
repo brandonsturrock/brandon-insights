@@ -1,0 +1,9 @@
+fetch user.events, from: now()-1d
+| filter frontend.name == "{{.frontend}}" and (characteristics.classifier == "user_action" or characteristics.has_navigation)
+| fieldsAdd kind = if(characteristics.classifier == "user_action", "user_action.name", else: "view.name"), name = if(characteristics.classifier == "user_action", user_action.name, else: view.name)
+| fieldsAdd shape = replacePattern(name, "([a-fA-F0-9-]{5,} | DIGIT{3,})", ":id:")
+| filter shape != name
+| summarize events = count(), names = countDistinct(name), examples = collectDistinct(name, maxLength: 3), by: {kind, shape}
+| filter names > 1
+| sort names desc
+| limit 30

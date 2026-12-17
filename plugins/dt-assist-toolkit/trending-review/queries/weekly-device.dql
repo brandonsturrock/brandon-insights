@@ -1,0 +1,13 @@
+timeseries {
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    t = start()
+  }, from: now()@M - 6M, to: now()@M, interval: 7d, filter: frontend.name == "{{.frontend}}", by: {device.type}, union: true
+| fieldsAdd d = record(t = t[], lcp = lcp[], inp = inp[], cls = cls[])
+| expand d
+| filter d[t] >= now()@M - 6M and d[t] < now()@M
+| fields t = d[t], device = device.type, lcp = if(d[lcp] > 0, d[lcp]), inp = if(d[inp] > 0, d[inp]), cls = d[cls] / 10000
+| filterOut isNull(device) or (isNull(lcp) and isNull(inp) and isNull(cls))
+| sort t asc, device asc
+| fields week = formatTimestamp(t, format: "MMM d"), device, lcp_ms = round(lcp), inp_ms = round(inp), cls = round(cls, decimals: 3)

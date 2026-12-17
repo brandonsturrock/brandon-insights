@@ -1,0 +1,37 @@
+timeseries {
+    s = countDistinct(dt.frontend.session.active.estimated_count),
+    loads = sum(dt.frontend.user_action.count, filter: user_action.type == "hard_navigation"),
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    n = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    ni = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    nc = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count),
+    t = start()
+  }, from: (now()-2M)@M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type}
+| filterOut isNull(device.type)
+| fieldsAdd d = record(t=t[], s=s[], loads=loads[], lcp=lcp[], n=n[], inp=inp[], ni=ni[], cls=cls[], nc=nc[])
+| expand d
+| fieldsAdd cur = d[t] >= (now()-1M)@M, mob = device.type == "mobile"
+| summarize
+    month = takeMax(if(cur, formatTimestamp(d[t], format: "MMMM yyyy"))),
+    prev_month = takeMax(if(not cur, formatTimestamp(d[t], format: "MMMM yyyy"))),
+    sessions = sum(if(cur, d[s])), sessions_prev = sum(if(not cur, d[s])),
+    mobile = sum(if(cur and mob, d[s], else: 0)), mobile_prev = sum(if(not cur and mob, d[s], else: 0)),
+    page_loads = sum(if(cur, d[loads])), page_loads_prev = sum(if(not cur, d[loads])),
+    lcp = sum(if(cur, d[lcp] * d[n])) / sum(if(cur, d[n])), lcp_prev = sum(if(not cur, d[lcp] * d[n])) / sum(if(not cur, d[n])),
+    inp = sum(if(cur, d[inp] * d[ni])) / sum(if(cur, d[ni])), inp_prev = sum(if(not cur, d[inp] * d[ni])) / sum(if(not cur, d[ni])),
+    cls = sum(if(cur, d[cls] * d[nc])) / sum(if(cur, d[nc])) / 10000, cls_prev = sum(if(not cur, d[cls] * d[nc])) / sum(if(not cur, d[nc])) / 10000
+| fieldsAdd
+    sessions_change_pct = round(100 * (sessions - sessions_prev) / sessions_prev, decimals: 1),
+    page_loads_change_pct = round(100 * (page_loads - page_loads_prev) / page_loads_prev, decimals: 1),
+    lcp_change_pct = round(100 * (lcp - lcp_prev) / lcp_prev, decimals: 1),
+    inp_change_pct = round(100 * (inp - inp_prev) / inp_prev, decimals: 1),
+    cls_change_pct = round(100 * (cls - cls_prev) / cls_prev, decimals: 1),
+    mobile_share_pct = round(100.0 * mobile / sessions, decimals: 1),
+    mobile_share_prev_pct = round(100.0 * mobile_prev / sessions_prev, decimals: 1)
+| fieldsAdd lcp = round(lcp), lcp_prev = round(lcp_prev), inp = round(inp), inp_prev = round(inp_prev), cls = round(cls, decimals: 3), cls_prev = round(cls_prev, decimals: 3)
+| fieldsAdd
+    lcp_rating = if(lcp < 2500, "good", else: if(lcp < 4000, "ni", else: "poor")),
+    inp_rating = if(inp < 200, "good", else: if(inp < 500, "ni", else: "poor")),
+    cls_rating = if(cls < 0.1, "good", else: if(cls < 0.25, "ni", else: "poor"))

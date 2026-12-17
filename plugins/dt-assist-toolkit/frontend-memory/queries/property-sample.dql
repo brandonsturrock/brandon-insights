@@ -1,0 +1,6 @@
+fetch user.events, from: now()-7d
+| filter frontend.name == "{{.frontend}}"
+| filter characteristics.has_event_properties == true or characteristics.has_session_properties == true
+| fieldsAdd kind = if(characteristics.has_event_properties == true, "event", else: "session")
+| dedup kind, characteristics.classifier
+| fieldsKeep kind, characteristics.classifier, "event_properties.*", "session_properties.*"

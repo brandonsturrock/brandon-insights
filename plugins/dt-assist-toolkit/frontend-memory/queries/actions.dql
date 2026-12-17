@@ -1,0 +1,6 @@
+fetch user.events, from: now()-7d
+| filter frontend.name == "{{.frontend}}" and characteristics.classifier == "user_action"
+| summarize actions = count(), sessions = countDistinct(dt.rum.session.id), with_requests = countIf(user_action.requests.count > 0), views = collectDistinct(view.name, maxLength: 4), elements = collectDistinct(ui_element.tag_name, maxLength: 3), by: {user_action.name, user_action.type}
+| fieldsAdd request_share = round(100.0 * with_requests / actions, decimals: 0)
+| sort actions desc
+| limit 60

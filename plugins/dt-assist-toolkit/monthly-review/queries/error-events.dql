@@ -1,0 +1,10 @@
+timeseries { e = sum(dt.frontend.error.count), t = start() }, by: {error.type}, interval: 1d, from: (now()-1M)@M - 2d, to: now()@M, filter: frontend.name == "{{.frontend}}" and in(error.type, {"exception", "request"})
+| fieldsAdd d = record(t = t[], e = e[])
+| expand d
+| filter d[t] >= (now()-1M)@M
+| summarize js = sum(if(error.type == "exception", d[e], else: 0)), request = sum(if(error.type == "request", d[e], else: 0)), by: { t = d[t] }
+| summarize rows = collectArray(record(t = t, js = js, request = request)), emax = max(js + request), js_month = sum(js), request_month = sum(request)
+| expand r = rows
+| sort r[t] asc
+| fields day = formatTimestamp(r[t], format: "MMM d"), request = r[request], js = r[js],
+    request_h = round(r[request] / (emax * 1.1), decimals: 3), js_h = round(r[js] / (emax * 1.1), decimals: 3), request_month, js_month

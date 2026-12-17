@@ -1,0 +1,18 @@
+timeseries {
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    n = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    ni = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    nc = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count),
+    t = start()
+  }, from: now()@M - 6M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", union: true
+| fieldsAdd d = record(t = t[], lcp = lcp[], n = n[], inp = inp[], ni = ni[], cls = cls[], nc = nc[])
+| expand d
+| summarize lcp = sum(d[lcp] * d[n]) / sum(d[n]), inp = sum(d[inp] * d[ni]) / sum(d[ni]), cls = sum(d[cls] * d[nc]) / sum(d[nc]) / 10000, by: { m = d[t]@M }
+| fieldsAdd lcp = if(lcp > 0, round(lcp)), inp = if(inp > 0, round(inp)), cls = round(cls, decimals: 3)
+| sort m asc
+| fields month = formatTimestamp(m, format: "MMM"), month_year = formatTimestamp(m, format: "MMM yyyy"),
+    lcp_ms = lcp, lcp_rating = if(isNull(lcp), "none", else: if(lcp < 2500, "good", else: if(lcp < 4000, "ni", else: "poor"))),
+    inp_ms = inp, inp_rating = if(isNull(inp), "none", else: if(inp < 200, "good", else: if(inp < 500, "ni", else: "poor"))),
+    cls, cls_rating = if(isNull(cls), "none", else: if(cls < 0.1, "good", else: if(cls < 0.25, "ni", else: "poor")))

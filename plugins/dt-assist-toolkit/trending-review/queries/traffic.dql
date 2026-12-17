@@ -1,0 +1,34 @@
+timeseries {
+    s = countDistinct(dt.frontend.session.active.estimated_count),
+    nav = sum(dt.frontend.user_action.count, filter: user_action.type != "same_view"),
+    xhr = sum(dt.frontend.user_action.count, filter: user_action.type == "same_view"),
+    t = start()
+  }, from: now()@M - 7M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type}, union: true
+| fieldsAdd d = record(t = t[], s = s[], nav = nav[], xhr = xhr[])
+| expand d
+| fieldsAdd k = array(0, 1)
+| expand k
+| fieldsAdd m = if(k == 0, d[t]@M, else: (d[t]@M + 32d)@M)
+| filter m >= now()@M - 6M and m < now()@M
+| summarize
+    sessions = sum(if(k == 0, d[s])), sessions_prev = sum(if(k == 1, d[s])),
+    navigations = sum(if(k == 0, d[nav])), navigations_prev = sum(if(k == 1, d[nav])),
+    xhr = sum(if(k == 0, d[xhr])),
+    desktop = sum(if(k == 0 and device.type == "desktop", d[s], else: 0)),
+    known = sum(if(k == 0 and isNotNull(device.type), d[s], else: 0)),
+  by: { m }
+| fieldsAdd sessions = if(sessions > 0, sessions), navigations = if(sessions > 0, navigations), xhr = if(sessions > 0, xhr)
+| fieldsAdd
+    sessions_change_pct = if(sessions_prev > 0, round(100.0 * (sessions - sessions_prev) / sessions_prev, decimals: 1)),
+    navigations_change_pct = if(navigations_prev > 0, round(100.0 * (navigations - navigations_prev) / navigations_prev, decimals: 1)),
+    desktop_pct = if(known > 0, round(100.0 * desktop / known, decimals: 1))
+| summarize rows = collectArray(record(m = m, sessions = sessions, sessions_change_pct = sessions_change_pct, navigations = navigations,
+    navigations_change_pct = navigations_change_pct, xhr = xhr, desktop_pct = desktop_pct)), first = min(m), last = max(m)
+| fieldsAdd period = if(formatTimestamp(first, format: "yyyy") == formatTimestamp(last, format: "yyyy"),
+    concat(formatTimestamp(first, format: "MMM"), " – ", formatTimestamp(last, format: "MMM yyyy")),
+    else: concat(formatTimestamp(first, format: "MMM yyyy"), " – ", formatTimestamp(last, format: "MMM yyyy")))
+| expand r = rows
+| sort r[m] asc
+| fields month = formatTimestamp(r[m], format: "MMM"), month_year = formatTimestamp(r[m], format: "MMM yyyy"),
+    sessions = r[sessions], sessions_change_pct = r[sessions_change_pct], navigations = r[navigations], navigations_change_pct = r[navigations_change_pct],
+    xhr = r[xhr], desktop_pct = r[desktop_pct], period

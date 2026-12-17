@@ -1,0 +1,3 @@
+fetch user.events, from: now()-7d
+| filter frontend.name == "{{.frontend}}" and isNotNull({{.property}})
+| summarize events = count(), sessions = countDistinct(dt.rum.session.id), distinct_values = countDistinct(toString({{.property}})), top_values = collectDistinct(toString({{.property}}), maxLength: 8), event_types = collectDistinct(characteristics.classifier, maxLength: 4)

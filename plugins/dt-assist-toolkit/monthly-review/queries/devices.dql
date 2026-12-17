@@ -1,0 +1,23 @@
+timeseries {
+    s = countDistinct(dt.frontend.session.active.estimated_count),
+    loads = sum(dt.frontend.user_action.count, filter: user_action.type == "hard_navigation"),
+    lcp = percentile(dt.frontend.web.page.largest_contentful_paint, 75),
+    n = sum(dt.frontend.web.page.largest_contentful_paint, rollup: count),
+    inp = percentile(dt.frontend.web.page.interaction_to_next_paint, 75),
+    ni = sum(dt.frontend.web.page.interaction_to_next_paint, rollup: count),
+    cls = percentile(dt.frontend.web.page.cumulative_layout_shift, 75),
+    nc = sum(dt.frontend.web.page.cumulative_layout_shift, rollup: count)
+  }, from: (now()-1M)@M, to: now()@M, interval: 1d, filter: frontend.name == "{{.frontend}}", by: {device.type}
+| filterOut isNull(device.type)
+| fieldsAdd d = record(s=s[], loads=loads[], lcp=lcp[], n=n[], inp=inp[], ni=ni[], cls=cls[], nc=nc[])
+| expand d
+| summarize sessions = sum(d[s]), page_loads = sum(d[loads]),
+    lcp = sum(d[lcp] * d[n]) / sum(d[n]), inp = sum(d[inp] * d[ni]) / sum(d[ni]), cls = sum(d[cls] * d[nc]) / sum(d[nc]) / 10000,
+  by: { device = device.type }
+| summarize rows = collectArray(record(device = device, sessions = sessions, page_loads = page_loads, lcp = lcp, inp = inp, cls = cls)), total = sum(sessions)
+| expand r = rows
+| fields device = r[device], sessions = r[sessions], share_pct = round(100.0 * r[sessions] / total, decimals: 1), page_loads = r[page_loads],
+    lcp_ms = round(r[lcp]), lcp_rating = if(r[lcp] < 2500, "good", else: if(r[lcp] < 4000, "ni", else: "poor")),
+    inp_ms = round(r[inp]), inp_rating = if(r[inp] < 200, "good", else: if(r[inp] < 500, "ni", else: "poor")),
+    cls = round(r[cls], decimals: 3), cls_rating = if(r[cls] < 0.1, "good", else: if(r[cls] < 0.25, "ni", else: "poor"))
+| sort sessions desc

@@ -1,13 +1,13 @@
 // The Dynatrace Assist engine: every step of the page tour as one function for the Dynatrace function runtime,
 //   dtctl exec function -f references/run.md --payload '{"step":"…", …}'
-// pack-assist.mjs bundles this file with lib/tour.mjs, the full-page-analysis data code, the queries and the page
+// pack.mjs bundles this file with lib/tour.mjs, the full-page-analysis data code, the queries and the page
 // template (QUERIES, PAGE_HEAD, PAGE_TAIL, tourScript, assembleData, markdownToHtml, buildContext, VERSION); it doesn't
 // run on its own. The runtime has no files, so the queried data, findings, tour and built page live in one private
 // document per tour (type page-tour-work, named after the tour), and the Page is created with the documents API.
 import { queryExecutionClient } from "@dynatrace-sdk/client-query";
 import { documentsClient } from "@dynatrace-sdk/client-document";
 import { getEnvironmentUrl } from "@dynatrace-sdk/app-environment";
-import { PARTIAL, TourError, buildPage, checkTour, collect, listBrowsers, listFrontends, listPages, tourName, waterfallText } from "./lib/tour.mjs";
+import { PARTIAL, TourError, buildPage, checkTour, collect, listBrowsers, listFrontends, listPages, tourName, waterfallText } from "../../insights-toolkit/skills/page-tour/scripts/lib/tour.mjs";
 
 const fail = (msg, code = 1) => { throw new TourError(msg, code); };
 const need = (p, k) => p[k] ?? fail(`the payload needs "${k}"`);
@@ -17,8 +17,9 @@ async function q(file, params) {
   const query = QUERIES[file].replace(/\{\{\.(\w+)\}\}/g, (_, k) => (k in params ? String(params[k]) : fail(`${file}: no value for ${k}`)));
   try {
     let r = await queryExecutionClient.queryExecute({ body: { query, requestTimeoutMilliseconds: 60000, maxResultRecords: 100000 } });
-    // A short query can finish inside queryExecute; polling a finished one is an error.
-    while (r.state === "NOT_STARTED" || r.state === "RUNNING") r = await queryExecutionClient.queryPoll({ requestToken: r.requestToken, requestTimeoutMilliseconds: 10000 });
+    // A short query can finish inside queryExecute; polling a finished one is an error. Poll answers carry no token.
+    const requestToken = r.requestToken;
+    while (r.state === "NOT_STARTED" || r.state === "RUNNING") r = await queryExecutionClient.queryPoll({ requestToken, requestTimeoutMilliseconds: 10000 });
     if (r.state !== "SUCCEEDED") return { ok: false, rows: [], error: `query ${r.state}` };
     const g = r.result?.metadata?.grail ?? {};
     const partial = (g.notifications ?? []).map((n) => n.message ?? "").find((m) => PARTIAL.test(m));

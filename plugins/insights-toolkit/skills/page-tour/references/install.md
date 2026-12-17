@@ -12,7 +12,7 @@ One page of a Dynatrace RUM web frontend, published to Dynatrace Pages as a four
 
 | Need | Detail |
 |---|---|
-| A Claude agent with bash | Claude Code, or any host that loads Agent Skills (a folder with `SKILL.md`) and runs shell commands. Dynatrace Assist has no shell: use its edition, `node scripts/pack-assist.mjs` |
+| A Claude agent with bash | Claude Code, or any host that loads Agent Skills (a folder with `SKILL.md`) and runs shell commands. Dynatrace Assist has no shell: use its edition in the dt-assist-toolkit plugin |
 | Node.js 20+ | Built-in modules only (`fs`, `path`, `child_process`, `vm`, `util`, `url`, `os`). No `npm install` and no `node_modules`: nothing to bundle |
 | dtctl 0.45+ on `PATH` | Authenticated to the tenant (a dtctl context). All data access is `dtctl query`; publishing is `dtctl apply` |
 | Permissions | Read `user.events` (RUM) on the data tenant; create documents on the tenant the Page is published to |
@@ -64,7 +64,6 @@ The agent asks for the frontend and page if you don't name them, runs the querie
 | `scripts/push-page.mjs` | creates or updates the Page with `dtctl apply` |
 | `scripts/test-build-tour.mjs` | offline self-test on the Astroshop fixture |
 | `scripts/lib/tour.mjs` | the logic shared with the Dynatrace Assist engine |
-| `scripts/assist-engine.mjs`, `scripts/pack-assist.mjs`, `dt-assist/` | the Dynatrace Assist edition and its packer |
 | `references/queries/*.dql` | every query |
 | `references/opportunities.md` | each opportunity type: how to spot it, and whether the tour can model it |
 | `references/tour-authoring.md` | the `tour.json` contract |
